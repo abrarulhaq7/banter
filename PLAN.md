@@ -1596,7 +1596,7 @@ Goal: friends install the APK and use it with their own keys.
 | Phase 3 | 10 to 15 sample screenshots. One test key per provider in a local file |
 | Phase 5 | Paste `supabase/paste-update.sql` into the Supabase SQL editor (done 2026-11-25). Two or three chat screenshots in `samples/` |
 | Phase 8 | iPhone and Android phone connected and set up for installs |
-| Line quality round | Optional: your password in `my-account.local.json` (ignored by git), to read all your own likes, dislikes and replies. Paste the SQL for core rules version 9 and the new thumbs-down reasons |
+| Line quality round | Done 2026-11-28: your password in `my-account.local.json` (ignored through `.git/info/exclude`, not `.gitignore`, which is part of the update fingerprint), and the SQL for core rules version 9 and the new thumbs-down reasons |
 
 ## 10. Risks and open points
 
