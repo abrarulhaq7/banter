@@ -1,0 +1,19 @@
+# Story reply and Opener need a focus before "Get lines" (the user's choice, 2026-11-28).
+# When none is picked yet, picks "the place", one of Banter's own pills, from the Focus sheet,
+# where every pill is in view (the row on Generate scrolls sideways). Sets made after this are
+# headed "<tone> · Story reply · About the place".
+appId: com.banterlines.app
+---
+- runFlow:
+    when:
+      visible:
+        id: "generate-button"
+        text: "Pick a focus first"
+    commands:
+      - tapOn:
+          id: "focus-row"
+      - tapOn:
+          id: "focus-pill-the-place"
+      - tapOn:
+          id: "focus-save"
+      - waitForAnimationToEnd

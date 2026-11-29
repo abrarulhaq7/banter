@@ -146,7 +146,19 @@ export type InteractionRow = {
   created_at: string;
 };
 
-export type LineFeedbackId = 'too_much' | 'too_tame' | 'cringe' | 'not_me' | 'too_long' | 'generic';
+/**
+ * Why a line missed. The app offers generic, not_relevant, cringe and other ("Something else",
+ * with a note); the rest are on lines marked before 2026-11-28.
+ */
+export type LineFeedbackId =
+  | 'generic'
+  | 'not_relevant'
+  | 'cringe'
+  | 'other'
+  | 'too_much'
+  | 'too_tame'
+  | 'not_me'
+  | 'too_long';
 
 export type LineRow = {
   id: string;
@@ -161,6 +173,8 @@ export type LineRow = {
   result_at: string | null;
   /** Why the user did not like the line. Missing on databases without the column yet. */
   feedback?: LineFeedbackId | null;
+  /** The user's own words for "Something else" (feedback 'other'). */
+  feedback_note?: string | null;
   /** When the user liked the line ("more like this"). Never set together with feedback. */
   liked_at?: string | null;
   created_at: string;
@@ -175,7 +189,7 @@ export type InteractionInsert = Omit<InteractionRow, 'user_id' | 'user_prompt_id
 export type LineInsert = Pick<LineRow, 'id' | 'interaction_id' | 'position' | 'text' | 'hook'> &
   Partial<Pick<LineRow, 'copied_at' | 'kept_at' | 'result' | 'result_at'>>;
 export type LinePatch = Partial<
-  Pick<LineRow, 'copied_at' | 'kept_at' | 'result' | 'result_at' | 'feedback' | 'liked_at'>
+  Pick<LineRow, 'copied_at' | 'kept_at' | 'result' | 'result_at' | 'feedback' | 'feedback_note' | 'liked_at'>
 >;
 
 /** One row of the usage view: generations made with one key on one model. */

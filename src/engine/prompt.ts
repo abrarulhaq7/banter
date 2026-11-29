@@ -7,6 +7,7 @@ import type {
   Direction,
   LineFeedback,
   MemoryItem,
+  ModeId,
   PromptInput,
   SenderProfile,
 } from './types';
@@ -41,9 +42,12 @@ export const NOTED_NOTE_MAX = 300;
 /** The longest focus a request carries ("her nails", "the café"), and how many it may carry. */
 export const FOCUS_MAX = 60;
 export const FOCUSES_MAX = 3;
-/** A set with a focus: how many lines in all, and how many of them are about the focus. */
-export const FOCUSED_SET_LINES = 5;
-export const FOCUS_LINES = 3;
+/**
+ * A set with a focus: how many lines in all, and how many of them are about the focus (the
+ * user's choice, 2026-11-28: six about what he picked, one of Banter's own).
+ */
+export const FOCUSED_SET_LINES = 7;
+export const FOCUS_LINES = 6;
 
 /** One focus as it goes into a request: one line, no quotes, not too long. Null when empty. */
 export function cleanFocus(focus: string | null | undefined): string | null {
@@ -73,33 +77,43 @@ export function focusList(focuses: readonly string[]): string {
   return `${focuses.slice(0, -1).join(', ')} and ${focuses[focuses.length - 1]}`;
 }
 
-/** How many lines a request asks for: five with a focus (three of them about it), else three. */
+/** How many lines a request asks for: seven with a focus (six of them about it), else three. */
 export function linesWanted(input: Pick<PromptInput, 'mode' | 'focus'>): number {
   return input.mode !== 'analyse' && cleanFocuses(input.focus).length > 0 ? FOCUSED_SET_LINES : MAX_LINES;
 }
 
-/** How lines 1 to 3 share out between one, two or three focuses. */
-function focusSplit(focuses: string[], what: string): string {
-  if (focuses.length === 1) {
-    return `Lines 1 to 3 are about ${what}. Hook each one to it, each from a different angle and with a different move.`;
-  }
-  if (focuses.length === 2) {
-    return `Lines 1 to 3 are about ${what}: at least one line about each, hooked to it, each with a different move.`;
-  }
-  return `Lines 1 to 3 are one about each, in this order: ${what}. Hook each one to it, each with a different move.`;
+/** Which of lines 1 to 6 are about which focus: all six, three each, or two each. */
+function focusSplit(focuses: string[]): string {
+  const [a, b, c] = focuses.map((focus) => `"${focus}"`);
+  if (focuses.length === 1) return `Lines 1 to 6 are all about ${a}`;
+  if (focuses.length === 2) return `Lines 1 to 3 are about ${a} and lines 4 to 6 about ${b}`;
+  return `Lines 1 and 2 are about ${a}, lines 3 and 4 about ${b}, and lines 5 and 6 about ${c}`;
+}
+
+/** The same split, in the few words the final check has room for. */
+function focusSplitShort(focuses: string[]): string {
+  const [a, b, c] = focuses.map((focus) => `"${focus}"`);
+  if (focuses.length === 1) return `1 to 6 about ${a}`;
+  if (focuses.length === 2) return `1 to 3 about ${a}, 4 to 6 about ${b}`;
+  return `1 and 2 about ${a}, 3 and 4 about ${b}, 5 and 6 about ${c}`;
 }
 
 /**
  * What a focus asks for. It comes after everything else that shapes the lines (tone,
  * direction, adjustments), so the number of lines it sets is the last word, and it says
- * outright that no focus can break a rule: a stranger still gets nothing about her looks.
+ * outright that no focus can break a rule: nothing about her body, with anyone.
  */
-function focusText(focuses: string[]): string {
+function focusText(focuses: string[], mode: ModeId): string {
   const what = focusList(focuses.map((focus) => `"${focus}"`));
-  return `He wants lines about ${what}. Whatever the sections above say about how many lines to write, write five this time:
-- ${focusSplit(focuses, what)} If you cannot see one in the screenshot, take it as a topic he wants to bring up.
-- Lines 4 and 5 are your own picks: other things in the screenshot, as you would choose without a focus.
-Everything above holds for all five lines: the tone, how they know each other and every rule. The focus never overrides a rule. If the rules do not allow comments on her looks with this person, clothes and accessories are fine only as her choice or a find, and her face, hair, makeup and body are off limits even when they are the focus: then its lines are about something connected to it that the rules allow (a caption or song about it, the place, the moment, what she is doing), never about the thing itself.`;
+  const own =
+    mode === 'reply'
+      ? 'Line 7 is your own pick, as you would write it without a focus.'
+      : 'Line 7 is your own pick about her surroundings: the place, the background, the music or what she is doing. Not her looks.';
+  return `He chose what the lines are about: ${what}. Whatever the sections above say about how many lines to write, write seven this time:
+- ${focusSplit(focuses)}, each from a different angle. Hook each one to its focus. If you cannot see it in the screenshot, take it as a topic he wants to bring up.
+- ${own}
+Vary the moves: the tone's moves and others that fit it, never the same move twice in a row.
+Everything above holds for all seven lines: the tone, how they know each other and every rule. The focus never overrides a rule. With a stranger, her hair, face, eyes, smile and makeup are fine to write about (rule 1) even if the tone says to stay off her looks; her body never is. If a focus is something the rules do not allow, its lines are about something connected to it that the rules allow, never the thing itself.`;
 }
 
 const BOLDNESS_FROM_NOTE =
@@ -131,33 +145,49 @@ Then write three ways to suggest meeting. Each is specific (a place or a plan, t
   },
 };
 
+/** A thumbs-down reason in the prompt's words. The first four are the ones the app offers now. */
 const FEEDBACK: Record<LineFeedback, string> = {
+  generic: 'too generic',
+  not_relevant: 'not relevant to the screenshot',
+  cringe: 'too cringe',
+  other: 'something else',
   too_much: 'too much',
   too_tame: 'too tame',
-  cringe: 'cringe',
   not_me: 'not like him',
   too_long: 'too long',
-  generic: 'too generic',
 };
+
+/** A reason, with his own words when he wrote some ("something else"). */
+function feedbackText(reason: LineFeedback, note: string | null | undefined): string {
+  const words = note?.trim();
+  return words ? `${FEEDBACK[reason]}: "${words}"` : FEEDBACK[reason];
+}
 
 /** What fixing a marked line asks for. */
 const FIX: Record<LineFeedback, string> = {
+  generic: 'Write three new lines that are more specific: each hooks to something only this screenshot shows.',
+  not_relevant:
+    "Write three new lines about what is really there: things you can clearly see, his focus if he chose one, nothing you are unsure of and nothing from other people's comments.",
+  cringe: 'Write three new lines that avoid what made it cringe: no cheesy phrasing, nothing that tries too hard.',
+  other: 'Write three new lines that fix what he said.',
   too_much: 'Write three lines in the same spirit that are clearly softer: less forward, less heat.',
   too_tame: 'Write three lines that are clearly bolder and more direct, without breaking any rule above.',
-  cringe: 'Write three new lines that avoid what made it cringe: no cheesy phrasing, nothing that tries too hard.',
   not_me: 'Write three new lines that sound more like how he texts.',
   too_long: 'Write three lines in the same spirit, each clearly shorter.',
-  generic: 'Write three new lines that are more specific: each hooks to something only this screenshot shows.',
 };
 
-/** What a run of the same reason on one tone asks the writer to change. */
-const CALIBRATION: Record<LineFeedback, string> = {
+/**
+ * What a run of the same reason on one tone asks the writer to change. "Something else" has
+ * no fixed meaning, so it adjusts nothing; its words reach the prompt with the line instead.
+ */
+const CALIBRATION: Partial<Record<LineFeedback, string>> = {
+  generic: 'make every line specific to the screenshot',
+  not_relevant: 'stick to what is clearly in the screenshot and to his focus',
+  cringe: 'keep it natural, nothing cheesy or try-hard',
   too_much: 'keep this tone a notch lower than its description',
   too_tame: 'push this tone a notch further than its description',
-  cringe: 'keep it natural, nothing cheesy or try-hard',
   not_me: 'stay closer to how he texts',
   too_long: 'keep the lines shorter',
-  generic: 'make every line specific to the screenshot',
 };
 
 /** Marks of the same reason needed before a tone is adjusted for it. */
@@ -214,25 +244,24 @@ function memoryText(memory: MemoryItem[]): string {
  * the app's code, so it holds whatever the editable prompts say.
  */
 function finalCheck(input: PromptInput): string {
-  const looks =
-    input.context === 'know_her' || input.context === 'already_talking'
-      ? null
-      : '- Nothing about her face, hair, makeup, body, expression or pose: they do not know each other well enough.';
+  const close = input.context === 'know_her' || input.context === 'already_talking';
   const focuses = cleanFocuses(input.focus);
-  const what = focusList(focuses.map((focus) => `"${focus}"`));
+  const seventh = input.mode === 'reply' ? '7 your own pick' : '7 your own pick about her surroundings';
   return [
-    '- Each line hooks to something you can really see, and makes sense at once.',
+    '- Each line hooks to something you can clearly see, and makes sense at once.',
     focuses.length > 0
-      ? `- Five lines: 1 to 3 about ${what}${focuses.length > 1 ? ', each of them at least once' : ''}, 4 and 5 your own picks about other things. Each uses a move that fits the tone, and lines 1 to 3 use three different moves.`
+      ? `- Seven lines: ${focusSplitShort(focuses)}, ${seventh}. Each uses a move that fits the tone, never the same move twice in a row.`
       : '- Each line uses a move that fits the tone, and the three moves are different.',
+    '- Every tease and joke leaves her looking good: nothing of hers is called bad, ugly, too big, cheap or silly, nothing of hers loses or scores low, nothing beats her, and there are no threats.',
+    input.mode === 'story_reply'
+      ? '- Nothing from the comment bubbles at the bottom left of the story: they are other people\'s, not her caption.'
+      : null,
+    '- Every line talks to her ("you", "your"), never about her ("she", "her").',
+    '- Simple everyday words only.',
     `- No line uses any of these words: ${AI_WORDS.join(', ')}.`,
-    looks,
-    looks && focuses.length === 1
-      ? `- The focus does not lift that: if ${what} is her face, hair, makeup or body, lines 1 to 3 are about what is around it instead, and say nothing about the thing itself.`
-      : null,
-    looks && focuses.length > 1
-      ? `- The focus does not lift that: any of ${what} that is her face, hair, makeup or body gets lines about what is around it instead, never about the thing itself.`
-      : null,
+    close
+      ? '- Nothing about her body or a body part, and nothing crude.'
+      : '- Nothing about her body, and no innuendo: they do not know each other well enough.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -244,7 +273,7 @@ export function buildPrompt(input: PromptInput): BuiltPrompt {
   const parts: string[] = [section('Task', input.modeInstruction)];
 
   if (input.tone && input.mode !== 'analyse') {
-    const marks = (input.toneMarks ?? []).filter((mark) => mark.count >= CALIBRATION_MIN);
+    const marks = (input.toneMarks ?? []).filter((mark) => mark.count >= CALIBRATION_MIN && CALIBRATION[mark.reason]);
     const calibration =
       marks.length > 0
         ? `\n\nLately he marked lines in this tone as ${marks.map((mark) => `${FEEDBACK[mark.reason]} (${mark.count} times)`).join(', ')}. So: ${marks.map((mark) => CALIBRATION[mark.reason]).join('; ')}.`
@@ -296,7 +325,7 @@ export function buildPrompt(input: PromptInput): BuiltPrompt {
   if (input.dislikedLines && input.dislikedLines.length > 0 && input.mode !== 'analyse') {
     const disliked = input.dislikedLines
       .slice(0, 3)
-      .map((line) => `- "${line.text}" (${FEEDBACK[line.reason]})`)
+      .map((line) => `- "${line.text}" (${feedbackText(line.reason, line.note)})`)
       .join('\n');
     parts.push(section('Lines he did not like', `${disliked}\n\nAvoid what made these miss.`));
   }
@@ -308,12 +337,12 @@ export function buildPrompt(input: PromptInput): BuiltPrompt {
     const previous = input.adjustment.previousLines.map((line) => `- "${line}"`).join('\n');
     const fix = input.adjustment.fix;
     const ask = fix
-      ? `He marked "${fix.line}" as ${FEEDBACK[fix.reason]}. ${FIX[fix.reason]}`
+      ? `He marked "${fix.line}" as ${feedbackText(fix.reason, fix.note)}. ${FIX[fix.reason]}`
       : ADJUSTMENT[input.adjustment.kind];
     parts.push(section('Lines just shown', `${previous}\n\n${ask}`));
   }
   const focuses = input.mode === 'analyse' ? [] : cleanFocuses(input.focus);
-  if (focuses.length > 0) parts.push(section(`Focus: ${focuses.join(', ')}`, focusText(focuses)));
+  if (focuses.length > 0) parts.push(section(`Focus: ${focuses.join(', ')}`, focusText(focuses, input.mode)));
 
   if (input.language === 'roman_urdu') {
     parts.push(

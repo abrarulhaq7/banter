@@ -19,9 +19,10 @@ import {
   TextField,
   useToast,
 } from '@/components/ui';
-import { DEFAULT_MODES, type ContextId, type Direction, type ModeId, type ToneId } from '@/engine';
+import { DEFAULT_MODES, FOCUSES_MAX, type ContextId, type Direction, type ModeId, type ToneId } from '@/engine';
 import { isClose, type Answers, type QuickPick } from '@/generate/quick-questions';
-import { DIRECTION_LABEL } from '@/generate/session';
+import { DIRECTION_LABEL, focusRequired } from '@/generate/session';
+import { useFocusPills } from '@/generate/use-focus-pills';
 import { useIncomingScreenshot } from '@/generate/use-incoming-screenshot';
 import { useGenerateSession } from '@/generate/generate-provider';
 import { profileSettings, replyLanguage, useProfile } from '@/data';
@@ -50,6 +51,10 @@ const DIRECTIONS: { value: Direction; label: string; subtitle: string }[] = [
 
 /** The "let Banter read her username" choice in the Who is she sheet. */
 const SOMEONE_NEW = '__new__';
+
+const sameText = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const pillID = (pill: string) => pill.toLowerCase().replace(/\s+/g, '-');
 /** How many people the Who is she sheet lists; a search field finds the rest. */
 const PEOPLE_SHOWN = 6;
 
@@ -94,6 +99,29 @@ export function GenerateScreen() {
   const [focusOpen, setFocusOpen] = useState(false);
   /** Counts the openings, so each one starts from the focus chosen now. */
   const [focusOpens, setFocusOpens] = useState(0);
+  const openFocus = () => {
+    setFocusOpens((count) => count + 1);
+    setFocusOpen(true);
+  };
+  // The user's pills, picked right here in a tap; the sheet adds and removes them.
+  const { pills: focusPills } = useFocusPills();
+  const isFocus = (pill: string) => session.focus.some((item) => sameText(item, pill));
+  // A focus typed in the sheet that is not a pill shows first, so it can be taken off.
+  const focusChips = [
+    ...session.focus.filter((item) => !focusPills.some((pill) => sameText(pill, item))),
+    ...focusPills,
+  ];
+  const toggleFocus = (pill: string) => {
+    if (isFocus(pill)) {
+      session.setFocus(session.focus.filter((item) => !sameText(item, pill)));
+    } else if (session.focus.length >= FOCUSES_MAX) {
+      toast.show(`Up to ${FOCUSES_MAX}. Tap one to take it off.`, 'info');
+    } else {
+      session.setFocus([...session.focus, pill]);
+    }
+  };
+  /** Story reply and Opener write about what he picks, so they wait for a focus. */
+  const needsFocus = focusRequired(session.mode) && session.focus.length === 0;
 
   // Who she is can be said before asking, so the first set knows her. Only for a chosen
   // screenshot (a new one starts over) and only once there is anyone saved to choose from.
@@ -155,7 +183,9 @@ export function GenerateScreen() {
     closeQuick();
     haptics.tap();
     const heading = pick.direction === 'keep_going' ? '' : ` · ${DIRECTION_LABEL[pick.direction]}`;
-    toast.show(`${toneLabel(pick.tone)}${heading}, from your answers. Tap a tone to change it.`, 'info');
+    const next =
+      focusRequired(pick.mode) && session.focus.length === 0 ? ' Now pick what to focus on.' : ' Tap a tone to change it.';
+    toast.show(`${toneLabel(pick.tone)}${heading}, from your answers.${next}`, 'info');
   };
   const toggleAsk = () => {
     const next = !askOnPick;
@@ -209,9 +239,9 @@ export function GenerateScreen() {
             testID="generate-button"
             style={styles.main}
             icon="generate"
-            label={isAnalyse ? 'Analyse this chat' : 'Get lines'}
+            label={isAnalyse ? 'Analyse this chat' : session.screenshot && needsFocus ? 'Pick a focus first' : 'Get lines'}
             onPress={getLines}
-            disabled={busy || !session.screenshot}
+            disabled={busy || !session.screenshot || needsFocus}
           />
         </View>
       }>
@@ -344,6 +374,30 @@ export function GenerateScreen() {
         </ChipRow>
       ) : null}
 
+      {/* What the lines are about: his pills, picked in a tap (up to three). "Focus on" opens the
+          sheet to add or remove pills. Story reply and Opener need at least one. */}
+      {!isAnalyse ? (
+        <ChipRow testID="focus-pills">
+          <Chip
+            testID="focus-row"
+            icon="search"
+            label={needsFocus ? 'Focus on (pick 1 to 3)' : 'Focus on'}
+            onPress={openFocus}
+            disabled={busy}
+          />
+          {focusChips.map((pill) => (
+            <Chip
+              key={pill}
+              testID={`focus-chip-${pillID(pill)}`}
+              label={capitalised(pill)}
+              selected={isFocus(pill)}
+              onPress={() => toggleFocus(pill)}
+              disabled={busy}
+            />
+          ))}
+        </ChipRow>
+      ) : null}
+
       {/* The rest of the request on one wrapped line: each pill opens its own choice. */}
       <View testID="request-settings" style={styles.settings}>
         {canChoosePerson ? (
@@ -367,19 +421,6 @@ export function GenerateScreen() {
           onPress={() => setContextOpen(true)}
           disabled={busy}
         />
-        {!isAnalyse ? (
-          <SettingChip
-            testID="focus-row"
-            icon="search"
-            label="Focus on"
-            value={session.focus.length > 0 ? session.focus.join(', ') : null}
-            onPress={() => {
-              setFocusOpens((count) => count + 1);
-              setFocusOpen(true);
-            }}
-            disabled={busy}
-          />
-        ) : null}
         {isReply ? (
           <SettingChip
             testID="direction-row"
@@ -420,6 +461,7 @@ export function GenerateScreen() {
         key={`focus:${focusOpens}`}
         visible={focusOpen}
         focus={session.focus}
+        required={focusRequired(session.mode)}
         stranger={!isClose(session.context)}
         onSave={(focus) => {
           session.setFocus(focus);

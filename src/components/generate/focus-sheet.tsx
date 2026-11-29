@@ -10,9 +10,11 @@ export type FocusSheetProps = {
   visible: boolean;
   /** The focuses chosen now (none, or up to three). */
   focus: string[];
+  /** True for Story reply and Opener, which need at least one focus before asking. */
+  required: boolean;
   /**
    * True when she counts as a stranger (Stranger, Mutual follow or not set): the lines then
-   * stay off her looks whatever the focus, and the sheet says so up front.
+   * stay off her body whatever the focus, and the sheet says so up front.
    */
   stranger: boolean;
   onSave: (focus: string[]) => void;
@@ -26,10 +28,10 @@ const pillID = (pill: string) => pill.toLowerCase().replace(/\s+/g, '-');
 /**
  * What the lines should be about: up to three pills, picked in a tap. The user's own pills
  * are added from the field and kept for next time; holding a pill removes it (after asking).
- * With a focus the set has five lines, three about it and two of Banter's own picks;
- * without one, Banter chooses.
+ * With a focus the set has seven lines, six about it and one of Banter's own picks. Story
+ * reply and Opener need one; in Reply, none leaves the choice to Banter.
  */
-export function FocusSheet({ visible, focus, stranger, onSave, onClose }: FocusSheetProps) {
+export function FocusSheet({ visible, focus, required, stranger, onSave, onClose }: FocusSheetProps) {
   const { colors } = useTheme();
   const { pills, add, remove } = useFocusPills();
   const [chosen, setChosen] = useState<string[]>(focus);
@@ -75,7 +77,11 @@ export function FocusSheet({ visible, focus, stranger, onSave, onClose }: FocusS
       testID="focus-sheet"
       visible={visible}
       title="Focus on"
-      subtitle="Optional. Pick up to 3: you get 5 lines, 3 about them and 2 of Banter's own picks."
+      subtitle={
+        required
+          ? 'Pick 1 to 3. You get 7 lines: 6 about them and 1 about her surroundings.'
+          : "Optional. Pick up to 3: you get 7 lines, 6 about them and 1 of Banter's own."
+      }
       onClose={onClose}>
       <ScrollView
         style={styles.scroll}
@@ -93,9 +99,7 @@ export function FocusSheet({ visible, focus, stranger, onSave, onClose }: FocusS
           returnKeyType="done"
           onSubmitEditing={addTyped}
           helper={
-            stranger
-              ? 'With a stranger, lines stay off her looks: nothing about her hair, face, makeup or body. Clothes are fine as her choice.'
-              : undefined
+            stranger ? 'With a stranger, lines stay off her body. Her hair, face, eyes, smile and makeup are fine.' : undefined
           }
         />
 
@@ -139,8 +143,17 @@ export function FocusSheet({ visible, focus, stranger, onSave, onClose }: FocusS
           testID="focus-save"
           style={styles.button}
           icon="check"
-          label={chosen.length === 0 ? 'Let Banter choose' : chosen.length === 1 ? 'Use it' : `Use these ${chosen.length}`}
+          label={
+            chosen.length === 0
+              ? required
+                ? 'Pick at least one'
+                : 'Let Banter choose'
+              : chosen.length === 1
+                ? 'Use it'
+                : `Use these ${chosen.length}`
+          }
           onPress={() => onSave(chosen)}
+          disabled={required && chosen.length === 0}
         />
       </View>
     </Sheet>

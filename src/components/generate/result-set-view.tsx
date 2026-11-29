@@ -23,13 +23,16 @@ type ResultSetViewProps = {
   onReport?: (position: number) => void;
 };
 
+/** What a marked line says on its card. The first four are the reasons offered now. */
 export const FEEDBACK_LABEL: Record<LineFeedback, string> = {
+  generic: 'too generic',
+  not_relevant: 'not relevant',
+  cringe: 'too cringe',
+  other: 'something else',
   too_much: 'too much',
   too_tame: 'too tame',
-  cringe: 'cringe',
   not_me: 'not like me',
   too_long: 'too long',
-  generic: 'too generic',
 };
 
 const INTEREST: Record<Interest, { label: string; color: ColorRole }> = {

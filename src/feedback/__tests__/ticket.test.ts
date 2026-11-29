@@ -68,14 +68,15 @@ describe('setForTicket', () => {
       noticed: 'A bowl of pho.',
       read: null,
       lines: [
-        { text: 'One', hook: 'the broth', move: 'tease', liked: true, notForMe: null, copied: true, saved: false },
-        { text: 'Two', hook: 'table 24', move: null, liked: false, notForMe: 'cringe', copied: false, saved: false },
+        { text: 'One', hook: 'the broth', move: 'tease', liked: true, notForMe: null, note: null, copied: true, saved: false },
+        { text: 'Two', hook: 'table 24', move: null, liked: false, notForMe: 'cringe', note: null, copied: false, saved: false },
         {
           text: 'Three',
           hook: 'the herbs',
           move: 'challenge',
           liked: false,
           notForMe: null,
+          note: null,
           copied: false,
           saved: true,
         },

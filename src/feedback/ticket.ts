@@ -20,6 +20,8 @@ export const FEEDBACK_KINDS: { value: FeedbackKind; label: string; placeholder: 
 export type LineMarks = {
   liked: Readonly<Record<string, true>>;
   feedback: Readonly<Record<string, LineFeedback>>;
+  /** Their own words for "Something else", by line id. */
+  feedbackNotes?: Readonly<Record<string, string>>;
   copiedLineId: string | null;
   kept: readonly KeptLine[];
 };
@@ -63,6 +65,7 @@ export function setForTicket(set: ResultSet, marks: LineMarks, session: SetSessi
           move: line.move ?? null,
           liked: Boolean(id && marks.liked[id]),
           notForMe: (id && marks.feedback[id]) || null,
+          note: (id && marks.feedbackNotes?.[id]) || null,
           copied: Boolean(id) && id === marks.copiedLineId,
           saved: Boolean(id) && kept.has(id),
         };
@@ -82,15 +85,25 @@ export function setForTicket(set: ResultSet, marks: LineMarks, session: SetSessi
   return { ...base, ...answer, request: set.request ?? null };
 }
 
-/** The one line a report is about, when it is about a single line of a set. */
-export type ReportedLine = { position: number; text: string; hook: string; move: string | null };
+/**
+ * The one line a report is about, when it is about a single line of a set. A thumbs-down
+ * adds why: the reason picked, and the user's own words for "Something else".
+ */
+export type ReportedLine = {
+  position: number;
+  text: string;
+  hook: string;
+  move: string | null;
+  reason?: LineFeedback;
+  note?: string | null;
+};
 
 /**
- * The whole context of a ticket: where it was sent from, the app, the set if any, and the
- * line when the report is about one line of it.
+ * The whole context of a ticket: where it was sent from (Results, a thumbs-down on Results,
+ * or Settings), the app, the set if any, and the line when the report is about one line of it.
  */
 export function ticketContext(
-  where: 'results' | 'settings',
+  where: 'results' | 'thumbs-down' | 'settings',
   app: AppInfo,
   set: Record<string, unknown> | null,
   line?: ReportedLine | null,

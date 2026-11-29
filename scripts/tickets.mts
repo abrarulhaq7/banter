@@ -120,7 +120,7 @@ function describeSet(set: Record<string, any>) {
   for (const [index, line] of (set.lines ?? []).entries()) {
     const marks = [
       line.liked ? 'liked' : null,
-      line.notForMe ? `not for me: ${line.notForMe}` : null,
+      line.notForMe ? `thumbs-down: ${line.notForMe}${line.note ? ` ("${line.note}")` : ''}` : null,
       line.copied ? 'copied' : null,
       line.saved ? 'saved' : null,
     ].filter(Boolean);
@@ -145,10 +145,13 @@ async function show(tickets: Ticket[]) {
     } else if (app.update === null) {
       console.log('update:  none, the code it was built with');
     }
-    // A report about one line of the set says which.
+    // A report about one line of the set says which; a thumbs-down also says why.
     if (ticket.context.line) {
       const reported = ticket.context.line;
       console.log(`line:    ${reported.position}. "${reported.text}"   (hook: ${reported.hook})`);
+      if (reported.reason) {
+        console.log(`why:     ${reported.reason}${reported.note ? `: "${reported.note}"` : ''}`);
+      }
     }
     if (ticket.context.set) describeSet(ticket.context.set);
     const shot = await saveScreenshot(ticket);

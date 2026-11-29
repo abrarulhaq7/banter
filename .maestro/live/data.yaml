@@ -108,12 +108,13 @@ onFlowComplete:
     commands:
       - tapOn: "Allow Full Access"
 - runFlow: ../common/skip-quick-questions.yaml
+- runFlow: ../common/pick-focus.yaml
 - tapOn:
     id: "generate-button"
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Casual · Story reply"
+      HEADING: "Casual · Story reply · About the place"
 - takeScreenshot: data-lines
 - runScript:
     file: ../scripts/check-data.js
@@ -143,12 +144,13 @@ onFlowComplete:
 - tapOn:
     id: "use-latest"
 - runFlow: ../common/skip-quick-questions.yaml
+- runFlow: ../common/pick-focus.yaml
 - tapOn:
     id: "generate-button"
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Casual · Story reply"
+      HEADING: "Casual · Story reply · About the place"
 - runScript:
     file: ../scripts/check-data.js
     env:
@@ -220,12 +222,13 @@ onFlowComplete:
 - tapOn:
     id: "use-latest"
 - runFlow: ../common/skip-quick-questions.yaml
+- runFlow: ../common/pick-focus.yaml
 - tapOn:
     id: "generate-button"
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Casual · Story reply"
+      HEADING: "Casual · Story reply · About the place"
 - tapOn:
     id: "back-button"
 - runFlow: ../common/go-to-settings.yaml

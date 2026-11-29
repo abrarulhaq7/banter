@@ -1409,7 +1409,10 @@ The first APK (2026-11-27):
   16 s to open). This office network also blocks outside DNS servers, which can leave the
   emulator unable to look up any name (updates then fail with "Unable to resolve host").
   Start it with `emulator -avd Pixel_8_Pro -gpu host -dns-server <the Mac's DNS server>`;
-  `scutil --dns` shows it.
+  `scutil --dns` shows it. It changes with the network (10.0.0.243 at the office, 192.168.0.1
+  on 2026-11-28), and an emulator started with an old one cannot sign in ("No connection"):
+  take it fresh each time, `scutil --dns | awk '/nameserver\[0\]/{print $3; exit}'`. Only
+  one emulator at a time, and not the iOS simulator (the user's rule, 2026-11-28).
 
 After the first APK (2026-11-27, asked for from the phone, sent over the air):
 
@@ -1467,6 +1470,101 @@ From you: plug in the iPhone, sign in to Xcode with your Apple ID, turn on Devel
 Mode and trust the developer profile on the phone. Enable USB debugging on the
 Android phone.
 
+### Line quality from real use (2026-11-28)
+
+Read from the 11 tickets the user sent from the phone on 2026-11-27 and 28 (all Story
+reply), their screenshots in `tickets.local/`, and the lines each request carried as his
+taste ("Lines he chose before", "Lines he did not like"). Every reported set was written by
+Qwen 3.8 27B on Groq or the free Nemotron 3.5 Super VL on OpenRouter (the free one took up
+to 2 minutes); none by Gemini, GPT or Claude.
+
+What the user likes: teases that are compliments in disguise ("you can't be labeled toxic
+looking like that, easy pass on the charge", "that smooth hair tuck tells me you practiced
+this pose twice 😏"), confident flirting ("i'd wait all day for you to turn around 😏"),
+desi touches (Kishore Kumar, "desi barbie", a Roman Urdu line), and short lowercase lines
+ending in 😏. He turned down generic, tame and cringe lines.
+
+What went wrong:
+
+1. Teasing became insults: "those jeans are so wide they should come with a zip code",
+   "that gold phone belongs on that shelf, not in your hand", "i think that dress just broke
+   the mirror", "you came here just to use chopsticks and feel fancy". The teases he likes
+   accuse her of something flattering; these mock her things.
+2. Wrong about the picture: a coat (she wears a top), an elevator (a mall hallway), a trophy
+   (a decoration), chopsticks (she uses a fork). The song credits under her name were read
+   as a street ("prove to me that Lata Mangeshkar is a real street"), and Hindi lyrics as
+   the name of his own city, taken from his profile.
+3. Other people's comments: the bubbles at the bottom left of a story (viewers' comments,
+   with their round photos) were taken as her caption or as lyrics, and lines were written
+   about them. Found by the user.
+4. Lines that make no sense: "that sofa is clearly jealous of the dress", "is that dress
+   black or just very dark". Jokes about objects that say nothing about her.
+5. A threat that uses the app's name: "best banter in this story or I'm reporting you 💀".
+6. Hard words the user does not know, in lines and in the app: he did not know what "too
+   tame" means. Found by the user.
+7. What the model chooses to write about: the user does not like its picks and wants to
+   choose himself. Found by the user.
+8. With a stranger and "her hair" as the focus, the rules forbade it, so the model broke
+   them ("your hair parting is sharper than my code reviews") or wrote its reasoning into
+   "Noticed".
+9. The thumbs-down reasons did not fit these problems, and a report never reaches the next
+   request; only thumbs-down reasons do.
+10. "Noticed" showed `•` as text.
+
+Decided by the user (2026-11-28):
+
+- Thumbs-down offers exactly four reasons: "Too generic", "Not relevant", "Too cringe" and
+  "Something else", where he writes what the issue is. Each is also sent as a ticket with
+  the line, the set and the screenshot, read with `npm run tickets`. The old reasons stay
+  valid in the database for lines already marked.
+- A focus is required for Story reply and Opener, and stays optional in Reply (a chat reply
+  answers what she said). With a focus a set has 7 lines: 6 about the focus (two focuses:
+  3 each; three: 2 each) and 1 of Banter's own about her surroundings (the place, the
+  background, the music), never her looks.
+- With a stranger, lines may be about her hair, face, smile, makeup and eyes, never her
+  body. Still no innuendo with a stranger, and the limits for every context stay. This
+  replaces the stranger rule of core rules version 6.
+
+Built on 2026-11-28 (JavaScript by OTA once `supabase/paste-line-quality.sql` is pasted:
+the old database would refuse the new reasons):
+
+1. Core rules version 9: a tease flatters her or is on him; no backhanded compliments,
+   nothing of hers is too big, messy or silly; a joke about something in the picture still
+   says something good about her; no threats; only what is clearly there; how a story
+   screen is laid out (the song or place under her name, other people's comment bubbles at
+   the bottom left never used); lines talk to her, never about her; simple everyday words;
+   the new stranger rule, which holds "whatever the tone says" (his tuned tones still say
+   otherwise). Teasing, Flirty, Funny and Opener lost wording that contradicted it.
+2. Focus: a row of his pills under the tones, picked in a tap; Story reply and Opener need
+   one ("Pick a focus first"); 7 lines (6 shared between the focuses, 1 about her
+   surroundings). The Focus sheet adds and removes pills.
+3. Thumbs-down: Too generic, Not relevant, Too cringe, Something else (one-line note, saved
+   from the keyboard too). Saved at once; sent as a ticket when the sheet closes, once per
+   change. Migration `20261128001200`.
+4. Filters in code: `AI_WORDS` (now with "banter" and "heavy lifting"),
+   `REPORTED_PHRASES` (zip code, posing harder, one star…, never shown to the model: quoting
+   them made models write them more), lines with "she" or "her", and copies of his liked
+   lines are dropped; "Noticed" is cleaned.
+5. Speed, measured on the same request: Gemini 3.6 Flash 25–29 s (2,200 thinking tokens),
+   the free Nemotron 41–58 s (6,500–9,000), Flash-Lite 2–3 s, Qwen on Groq 2.6 s (but about
+   one request a minute on the free tier), Gemini 3.8 Flash and 4 Hydrogen overloaded (503,
+   then hanging). Now Gemini thinks "low" and OpenRouter not at all: 3–6 s when the servers
+   are not overloaded; Google's still took 20–75 s at busy moments, so a model waiting in
+   line gets 30 s instead of 60. Ling (free) retired: OpenRouter dropped it (migration
+   `20261128001300`).
+
+Checked by replaying the four reported screenshots (same tone, context, focus, his profile
+and liked lines) three times on Flash-Lite, Gemini 3.6 Flash, Nemotron and once on Qwen,
+and on the Android emulator (focus row, 7 lines, the thumbs-down sheet with the keyboard).
+Gone: the coat, the elevator, his city, the chopsticks, the song credits read as a street,
+threats, "banter", the zip-code jokes. Left: Gemini 3.6 Flash sometimes still takes the
+comment bubble for her caption; Nemotron still calls the decoration a trophy; Qwen rambles,
+misreads and uses hard words (it is ranked low, but it answers when Gemini is busy).
+
+Not done: Banter saying when a weak model wrote the set (proposed); cropping the comment
+bubbles off a story before sending it (would hide them from every model, but could cut her
+caption: needs testing).
+
 ### Phase 9 — Friends beta
 
 Goal: friends install the APK and use it with their own keys.
@@ -1498,6 +1596,7 @@ Goal: friends install the APK and use it with their own keys.
 | Phase 3 | 10 to 15 sample screenshots. One test key per provider in a local file |
 | Phase 5 | Paste `supabase/paste-update.sql` into the Supabase SQL editor (done 2026-11-25). Two or three chat screenshots in `samples/` |
 | Phase 8 | iPhone and Android phone connected and set up for installs |
+| Line quality round | Optional: your password in `my-account.local.json` (ignored by git), to read all your own likes, dislikes and replies. Paste the SQL for core rules version 9 and the new thumbs-down reasons |
 
 ## 10. Risks and open points
 
@@ -1573,7 +1672,8 @@ agreements are recorded here.
 - Screens follow the layout rules in Phase 5.5. The user's words on 2026-11-25: putting
   everything on one long scrolling screen "is stupidity"; make design decisions like a
   senior engineer, without being asked.
-- Test on the iOS simulator first. Make physical device builds only in Phase 8.
+- Test on one Android emulator only (the Pixel 8 Pro AVD), one at a time, not the iOS
+  simulator: the user's rule, 2026-11-28.
 - Ask the user when Supabase setup or any key is needed. Never commit keys.
 - The two reference images (`IMG_5087.HEIC`, `IMG_5088.HEIC`) show a keyboard-style
   app the user saw. They are inspiration for a later keyboard phase, not for copying.

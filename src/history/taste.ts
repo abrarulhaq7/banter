@@ -6,8 +6,8 @@ import type { InteractionWithLines } from './history-repo';
 export type Taste = {
   /** Lines they liked or chose to send, best first: liked, then answered, then copied. */
   liked: string[];
-  /** Lines they marked as not for them, newest first, with the reason. */
-  disliked: { text: string; reason: LineFeedbackId }[];
+  /** Lines they marked as not for them, newest first, with the reason and their own words. */
+  disliked: { text: string; reason: LineFeedbackId; note: string | null }[];
   /** Their reasons, counted per tone (by the tone's name), over the latest interactions. */
   marksByTone: Record<string, Partial<Record<LineFeedbackId, number>>>;
 };
@@ -54,7 +54,7 @@ export function buildTaste(interactions: InteractionWithLines[], skip: ReadonlyS
 
   const disliked = lines
     .filter((line): line is typeof line & { feedback: LineFeedbackId } => Boolean(line.feedback))
-    .map((line) => ({ text: line.text, reason: line.feedback }))
+    .map((line) => ({ text: line.text, reason: line.feedback, note: line.feedback_note ?? null }))
     .slice(0, DISLIKED_MAX);
 
   const marksByTone: Taste['marksByTone'] = {};

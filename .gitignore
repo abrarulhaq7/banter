@@ -71,6 +71,8 @@ keys.local.*
 
 # Banter: the review account's email and password. Never in git.
 test-account.local.*
+# The user's own login, for reading their own lines from this laptop. Never in git.
+my-account.local.*
 
 # The admin login for feedback tickets, and tickets' screenshots saved by npm run tickets.
 admin-account.local.*

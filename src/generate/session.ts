@@ -37,7 +37,7 @@ export type ResultSet = {
   adjustment: Adjustment | null;
   /** Reply only: where the user asked to take the chat. Null for the usual. */
   direction?: Direction | null;
-  /** What the lines were asked to be about ("her nails", "her hair"): the set then has five lines. */
+  /** What the lines were asked to be about ("her nails", "her hair"): the set then has seven lines. */
   focus?: string[] | null;
   /** When the set fixes a line the user marked: why they marked it. */
   fix?: LineFeedback | null;
@@ -83,12 +83,15 @@ export type SessionState = {
   /** Reply only: where to take the chat. Back to keep_going with each new screenshot. */
   direction: Direction;
   /**
-   * What the lines should be about, up to three things ("her nails", "her hair"): three of
-   * five lines are about them. Empty for Banter's own picks, and again with each new screenshot.
+   * What the lines should be about, up to three things ("her nails", "her hair"): six of
+   * seven lines are about them. Empty again with each new screenshot; Story reply and Opener
+   * need one before asking.
    */
   focus: string[];
   /** Why the user did not like a line, by line id. */
   feedback: Record<string, LineFeedback>;
+  /** The user's own words for "Something else", by line id. */
+  feedbackNotes: Record<string, string>;
   /** Lines the user liked, by line id. A line is liked or marked "not for me", never both. */
   liked: Record<string, true>;
 };
@@ -112,7 +115,7 @@ export type SessionAction =
   | { type: 'dismissError' }
   | { type: 'setDirection'; direction: Direction }
   | { type: 'setFocus'; focus: string[] }
-  | { type: 'setFeedback'; lineId: string; reason: LineFeedback | null }
+  | { type: 'setFeedback'; lineId: string; reason: LineFeedback | null; note?: string | null }
   | { type: 'toggleLike'; lineId: string }
   /** Back to no screenshot. The chosen mode and tone stay: they are the user's habits. */
   | { type: 'clear' };
@@ -131,6 +134,7 @@ export const initialSession: SessionState = {
   direction: 'keep_going',
   focus: [],
   feedback: {},
+  feedbackNotes: {},
   liked: {},
 };
 
@@ -156,6 +160,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         // Her nails were in that picture, not necessarily in this one.
         focus: [],
         feedback: {},
+        feedbackNotes: {},
         liked: {},
       };
 
@@ -214,6 +219,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return { ...state, focus: action.focus };
     case 'setFeedback': {
       const feedback = { ...state.feedback };
+      const feedbackNotes = { ...state.feedbackNotes };
       const liked = { ...state.liked };
       if (action.reason) {
         feedback[action.lineId] = action.reason;
@@ -221,23 +227,37 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       } else {
         delete feedback[action.lineId];
       }
-      return { ...state, feedback, liked };
+      // A note belongs to "Something else" and goes with any other change.
+      const note = action.reason ? action.note?.trim() : null;
+      if (note) feedbackNotes[action.lineId] = note;
+      else delete feedbackNotes[action.lineId];
+      return { ...state, feedback, feedbackNotes, liked };
     }
     case 'toggleLike': {
       const liked = { ...state.liked };
       const feedback = { ...state.feedback };
+      const feedbackNotes = { ...state.feedbackNotes };
       if (liked[action.lineId]) {
         delete liked[action.lineId];
       } else {
         liked[action.lineId] = true;
         delete feedback[action.lineId];
+        delete feedbackNotes[action.lineId];
       }
-      return { ...state, liked, feedback };
+      return { ...state, liked, feedback, feedbackNotes };
     }
     case 'clear':
       // Nothing is lost: every set was saved to history when it arrived.
       return state.phase === 'idle' ? { ...initialSession, mode: state.mode, tone: state.tone } : state;
   }
+}
+
+/**
+ * Story reply and Opener write about what the user picked (their choice, 2026-11-28), so
+ * they need a focus before asking. Reply answers her messages, so a focus stays optional.
+ */
+export function focusRequired(mode: ModeId): boolean {
+  return mode === 'story_reply' || mode === 'opener';
 }
 
 /** The lines of a set that can be adjusted, or null (analysis, declined). */
@@ -261,12 +281,14 @@ const DIRECTION_SHORT: Record<Direction, string | null> = { keep_going: null, he
 
 /** What a set that fixes a marked line is called, when it is not simply Shorter or Bolder. */
 export const FIX_LABEL: Record<LineFeedback, string> = {
+  generic: 'More specific',
+  not_relevant: 'More relevant',
+  cringe: 'Less cringe',
+  other: 'Your note',
   too_much: 'Softer',
   too_tame: 'Bolder',
-  cringe: 'Less cringe',
   not_me: 'More like me',
   too_long: 'Shorter',
-  generic: 'More specific',
 };
 
 type Named = Pick<ResultSet, 'toneLabel' | 'modeLabel' | 'adjustment' | 'direction' | 'fix' | 'focus'>;

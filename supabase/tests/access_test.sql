@@ -279,6 +279,22 @@ select tests.ok(
   'A: can mark why a line was not for them');
 select tests.refused($$update public.lines set feedback = 'boring' where position = 2$$,
   'lines: only the known feedback reasons are accepted');
+select tests.ok(
+  tests.changed($$update public.lines set feedback = 'not_relevant' where position = 1$$) = 1,
+  'A: can mark a line as not relevant');
+select tests.ok(
+  tests.changed($$update public.lines set feedback = 'other', feedback_note = 'she is not in an elevator'
+                  where position = 1$$) = 1,
+  'A: can mark a line as something else, in their own words');
+select tests.ok((select feedback_note from public.lines where position = 1) = 'she is not in an elevator',
+  'A: the note is saved with the line');
+select tests.refused($$update public.lines set feedback = null where position = 1$$,
+  'lines: a note needs a reason (take both back together)');
+select tests.refused($$update public.lines set feedback_note = repeat('x', 301) where position = 1$$,
+  'lines: a note is at most 300 characters');
+select tests.ok(
+  tests.changed($$update public.lines set feedback = 'cringe', feedback_note = null where position = 1$$) = 1,
+  'A: can change the reason and drop the note');
 select tests.ok(tests.changed($$update public.lines set liked_at = now() where position = 2$$) = 1,
   'A: can like a line');
 select tests.ok((select liked_at is not null from public.lines where position = 2),

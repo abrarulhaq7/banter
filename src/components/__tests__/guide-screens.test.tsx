@@ -55,7 +55,7 @@ describe('GuideEntryScreen', () => {
     for (const option of ['Story reply', 'Flirty', 'Stranger'])
       expect(within(choose).getByText(option)).toBeOnTheScreen();
     expect(screen.getByTestId('guide-also')).toHaveTextContent('Also works: Funny or Teasing');
-    expect(screen.getByTestId('guide-why')).toHaveTextContent(/wit and curiosity win, never her looks/);
+    expect(screen.getByTestId('guide-why')).toHaveTextContent(/wit and curiosity win\. A light word on her hair, smile or eyes is fine; never her body/);
     expect(screen.getByTestId('guide-example-line')).toHaveTextContent(
       '"you rate every café out of ten and keep the scores to yourself"',
     );
@@ -65,7 +65,7 @@ describe('GuideEntryScreen', () => {
     await renderWithTheme(<GuideEntryScreen id="how-you-know-her" />);
 
     expect(screen.getByTestId('guide-title')).toHaveTextContent('How you know her');
-    expect(screen.getByTestId('guide-item-Stranger')).toHaveTextContent(/Nothing about her looks/);
+    expect(screen.getByTestId('guide-item-Stranger')).toHaveTextContent(/Never her body, no innuendo/);
     expect(screen.getByTestId('guide-item-Know her')).toHaveTextContent(/Compliments on her looks are fine/);
     expect(screen.getByTestId('guide-note')).toHaveTextContent(/Not set counts as a stranger/);
   });

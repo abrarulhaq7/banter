@@ -131,6 +131,76 @@ describe('parseModelOutput: lines', () => {
     expect(output.kind === 'lines' && output.lines.map((line) => line.text)).toEqual(['Same line', 'Another']);
   });
 
+  it('keeps seven lines when seven were asked for (a set with a focus)', () => {
+    const eight = Array.from({ length: 8 }, (_, index) => ({ text: `Line ${index}`, hook: 'h' }));
+    const output = parseModelOutput('story_reply', lines({ lines: eight }), 7);
+    expect(output.kind === 'lines' && output.lines).toHaveLength(7);
+  });
+
+  it('drops a line with a banned word, the app\'s own name included, and keeps the rest', () => {
+    const output = parseModelOutput(
+      'story_reply',
+      lines({
+        lines: [
+          { text: 'best banter in this story or I am reporting you', hook: 'a' },
+          { text: 'the vibes in this one are unreal', hook: 'b' },
+          { text: 'you picked that spot for the light, admit it', hook: 'c' },
+          { text: 'Main character walk right there', hook: 'd' },
+        ],
+      }),
+    );
+    expect(output.kind === 'lines' && output.lines.map((line) => line.text)).toEqual([
+      'you picked that spot for the light, admit it',
+    ]);
+  });
+
+  it('drops jokes from reported lines that models kept coming back to, and lines about her instead of to her', () => {
+    const output = parseModelOutput(
+      'story_reply',
+      lines({
+        lines: [
+          { text: 'those curls have their own zip code', hook: 'a' },
+          { text: 'that pillar is posing harder than you are', hook: 'b' },
+          { text: 'one star review: the song came in late', hook: 'c' },
+          { text: 'she wore red so even the wall looked jealous', hook: 'd' },
+          { text: 'those noodles were made just for her bite', hook: 'g' },
+          { text: 'you planned that outfit around the bag, admit it', hook: 'e' },
+          { text: 'five stars for the shoes', hook: 'f' },
+        ],
+      }),
+      7,
+    );
+    expect(output.kind === 'lines' && output.lines.map((line) => line.text)).toEqual([
+      'you planned that outfit around the bag, admit it',
+      'five stars for the shoes',
+    ]);
+  });
+
+  it('takes out the banned words a line reads fine without, instead of dropping it', () => {
+    const output = parseModelOutput(
+      'story_reply',
+      lines({ lines: [{ text: 'you definitely planned this, basically a whole mission', hook: 'a' }] }),
+    );
+    expect(output.kind === 'lines' && output.lines[0].text).toBe('you planned this, a whole mission');
+  });
+
+  it('fails as unreadable when every line used a banned word, so the model is asked once more', () => {
+    const raw = lines({ lines: [{ text: 'that aesthetic tho', hook: 'a' }, { text: 'slay', hook: 'b' }] });
+    expect(unreadable(() => parseModelOutput('story_reply', raw))).toBe('unreadable');
+  });
+
+  it('turns escapes written out as text back into characters, and keeps "Noticed" free of bullets', () => {
+    const output = parseModelOutput(
+      'story_reply',
+      lines({
+        noticed: '\\u2022 She is in a mall hallway. \\u2022 She holds a checkered bag.',
+        lines: [{ text: 'that bag has a plan \\ud83d\\ude0f', hook: 'the bag' }],
+      }),
+    );
+    expect(output.noticed).toBe('She is in a mall hallway. She holds a checkered bag.');
+    expect(output.kind === 'lines' && output.lines[0].text).toBe('that bag has a plan 😏');
+  });
+
   it('removes quotes the model wrapped around a message', () => {
     const output = parseModelOutput('reply', lines({ lines: [{ text: '"Where is that from?"', hook: 'x' }] }));
     expect(output.kind === 'lines' && output.lines[0].text).toBe('Where is that from?');

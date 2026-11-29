@@ -1,3 +1,4 @@
+import { AI_WORDS, REPORTED_PHRASES } from './default-prompts';
 import { EngineError } from './errors';
 import type { Interest, Line, ModeId, ModelOutput, ScreenType, SentLineStatus } from './types';
 
@@ -100,8 +101,40 @@ function extractObject(text: string): Record<string, unknown> {
   throw unreadable('The answer is not a JSON object.');
 }
 
+/** Undoes escapes some models write out as text ("•", "😏", "\n") instead of the characters. */
+function unescaped(value: string): string {
+  return value
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\[nrt]/g, ' ');
+}
+
 function text(value: unknown, limit = 2000): string {
-  return typeof value === 'string' ? value.trim().slice(0, limit) : '';
+  return typeof value === 'string' ? unescaped(value).trim().slice(0, limit) : '';
+}
+
+/** What was noticed, as one plain sentence or two: no bullet points. */
+function plainNotice(value: string): string {
+  return value.replace(/[•·]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * A banned word (`AI_WORDS`: words that sound like an AI, and the app's own name, which the
+ * prompt forbids; `REPORTED_PHRASES`: jokes from reported lines, kept out of the prompt), as a
+ * word or the start of one ("vibes"), in any case. And "she" or "her": a line talks to her,
+ * not about her. A line that uses one anyway is dropped before anyone sees it.
+ */
+const BANNED_WORD = new RegExp(`(^|[^\\p{L}])(${[...AI_WORDS, ...REPORTED_PHRASES].join('|')})`, 'iu');
+const ABOUT_HER = /(^|[^\p{L}])(she|her)([^\p{L}]|$)/iu;
+
+export function usesBannedWord(line: string): boolean {
+  return BANNED_WORD.test(line) || ABOUT_HER.test(line);
+}
+
+/** Banned words a line reads fine without ("you definitely planned this"): taken out, not the line. */
+const FILLERS = /\s*\b(definitely|basically|officially)\b,?/gi;
+
+function withoutFillers(line: string): string {
+  return line.replace(FILLERS, '').replace(/\s{2,}/g, ' ').trim();
 }
 
 /** A message as it would be sent: no wrapping quotes the model may have added. */
@@ -133,7 +166,7 @@ export function parseModelOutput(mode: ModeId, raw: string, maxLines = MAX_LINES
   const base = {
     username: cleanUsername(data.username),
     screenType: oneOf(data.screen_type, SCREEN_TYPES, 'other'),
-    noticed: text(data.noticed),
+    noticed: plainNotice(text(data.noticed)),
     sentLineStatus: oneOf(data.sent_line_status, SENT_LINE_STATUSES, 'unknown'),
   };
 
@@ -158,17 +191,24 @@ export function parseModelOutput(mode: ModeId, raw: string, maxLines = MAX_LINES
 
   const seen = new Set<string>();
   const lines: Line[] = [];
+  let banned = 0;
   for (const item of Array.isArray(data.lines) ? data.lines : []) {
     const entry = (item ?? {}) as { text?: unknown; hook?: unknown; move?: unknown };
-    const message = messageText(entry.text);
+    const message = withoutFillers(messageText(entry.text));
     const key = message.toLowerCase();
     if (!message || seen.has(key)) continue;
     seen.add(key);
+    if (usesBannedWord(message)) {
+      banned += 1;
+      continue;
+    }
     const move = text(entry.move, 60);
     lines.push({ text: message, hook: text(entry.hook, 500), ...(move ? { move } : {}) });
     if (lines.length === maxLines) break;
   }
-  if (lines.length === 0) throw unreadable('The answer has no lines and no refusal.');
+  if (lines.length === 0) {
+    throw unreadable(banned > 0 ? 'Every line used a banned word.' : 'The answer has no lines and no refusal.');
+  }
   const read = text(data.read, 400);
   return { ...base, kind: 'lines', lines, ...(read ? { read } : {}) };
 }

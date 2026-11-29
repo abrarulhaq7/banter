@@ -20,8 +20,9 @@ export const SCREEN_KINDS: { value: ScreenKind; label: string }[] = [
 export type Goal = 'start' | 'laugh' | 'flirt' | 'heat' | 'bold' | 'curious' | 'sweet' | 'safe';
 
 /**
- * Know her and Already talking allow compliments on her looks and real heat; anything else,
- * not set included, counts as a stranger (core rules: How you know her).
+ * Know her and Already talking allow confident compliments on her looks and real heat;
+ * anything else, not set included, counts as a stranger: a light word on her looks at most,
+ * no heat (core rules: How you know her).
  */
 export function isClose(context: ContextId | null): boolean {
   return context === 'know_her' || context === 'already_talking';

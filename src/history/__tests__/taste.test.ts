@@ -38,10 +38,16 @@ describe('buildTaste', () => {
     ]);
 
     expect(taste.disliked).toEqual([
-      { text: 'one', reason: 'cringe' },
-      { text: 'two', reason: 'too_much' },
-      { text: 'three', reason: 'not_me' },
+      { text: 'one', reason: 'cringe', note: null },
+      { text: 'two', reason: 'too_much', note: null },
+      { text: 'three', reason: 'not_me', note: null },
     ]);
+  });
+
+  it('keeps his own words with a line marked "Something else"', () => {
+    const taste = buildTaste([set('a', [line('nice lift', { feedback: 'other', feedback_note: 'she is not in a lift' })])]);
+
+    expect(taste.disliked).toEqual([{ text: 'nice lift', reason: 'other', note: 'she is not in a lift' }]);
   });
 
   it('leaves out the sets of the screenshot in hand', () => {

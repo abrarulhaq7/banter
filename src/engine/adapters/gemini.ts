@@ -2,6 +2,17 @@ import { EngineError } from '../errors';
 
 import { postJson, requestImages, throwForStatus, type Adapter } from './http';
 
+/**
+ * How much a Gemini model thinks before answering. By default the Flash models think for about
+ * 2,000 tokens, which took 25 to 30 seconds for a few short lines; at "low" the same request
+ * took 3 to 4 seconds (measured 2026-11-28). Every Gemini model accepts "low" ("minimal" is
+ * not accepted by 3.8 Flash and the Gemini 4 models); Flash-Lite already thinks least by
+ * default, so it is left alone.
+ */
+export function geminiThinking(model: string): { generation_config?: { thinking_level: 'low' } } {
+  return model.includes('flash-lite') ? {} : { generation_config: { thinking_level: 'low' } };
+}
+
 /** Gemini, through the Interactions API. */
 export const geminiAdapter: Adapter = async (request) => {
   const posted = await postJson(
@@ -21,6 +32,7 @@ export const geminiAdapter: Adapter = async (request) => {
         mime_type: 'application/json',
         schema: request.schema.schema,
       },
+      ...geminiThinking(request.model),
     },
     request,
   );

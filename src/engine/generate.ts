@@ -45,10 +45,12 @@ export type GenerateOptions = {
 const defaultSleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 /**
- * How long a model may take when another one is waiting in line. The last in line gets
- * the adapters' full 90 seconds. Lines usually come back in 2 to 30 seconds.
+ * How long a model may take when another one is waiting in line. The last in line gets the
+ * adapters' full 90 seconds. With thinking turned down, lines come back in 2 to 5 seconds;
+ * a model still waiting at 30 is usually overloaded (2026-11-28: Gemini answered 503, then
+ * hung), so the next one is asked instead.
  */
-export const TIMEOUT_WITH_NEXT_MS = 60_000;
+export const TIMEOUT_WITH_NEXT_MS = 30_000;
 /** A model that took too long is left alone this long, so only one request waits for it. */
 export const SLOW_MODEL_REST_MS = 10 * 60_000;
 
@@ -91,7 +93,7 @@ export type Asked<T> = {
  * is reported and none of its models is tried again. A model that is busy is passed over
  * for the next choice; only if nothing else answers is it waited for and asked again. A
  * model that took too long is passed over and rested for 10 minutes. When another model is
- * waiting in line, a model gets 60 seconds instead of 90.
+ * waiting in line, a model gets 30 seconds instead of 90.
  * An answer that cannot be read is asked for once more. A refusal or a lost connection
  * ends the attempt: another model would not change either.
  */
@@ -206,6 +208,9 @@ export async function askWithKeys<T>(
   throw lastError ?? new EngineError('no_keys');
 }
 
+/** A line as compared with another: its letters and digits, in lowercase. */
+const comparable = (line: string) => line.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
 /** Screenshot in, checked answer out. */
 export async function generate(options: GenerateOptions): Promise<GenerationResult> {
   const { prompt, image } = options;
@@ -213,15 +218,20 @@ export async function generate(options: GenerateOptions): Promise<GenerationResu
   // The read of where a chat stands is asked for only with "Where to take it". Some models
   // fill it in anyway; it is dropped then, so no read shows that nobody asked for.
   const asksForRead = prompt.mode === 'reply' && Boolean(prompt.direction) && prompt.direction !== 'keep_going';
+  // His liked lines are shown as his taste, never to be sent again; small models copied them
+  // word for word (2026-11-28), so a copy is dropped.
+  const chosenBefore = new Set((prompt.likedLines ?? []).map(comparable));
   const asked = await askWithKeys(
     options,
     { system: built.system, user: built.user, image, schema: schemaFor(prompt.mode) },
     (text) => {
       const output = parseModelOutput(prompt.mode, text, linesWanted(prompt));
-      if (output.kind !== 'lines' || asksForRead || !output.read) return output;
-      const withoutRead = { ...output };
-      delete withoutRead.read;
-      return withoutRead;
+      if (output.kind !== 'lines') return output;
+      const lines = output.lines.filter((line) => !chosenBefore.has(comparable(line.text)));
+      if (lines.length === 0) throw new EngineError('unreadable', { detail: 'Every line repeated one he chose before.' });
+      const fresh = { ...output, lines };
+      if (!asksForRead) delete fresh.read;
+      return fresh;
     },
   );
   return { ...asked, promptVersion: prompt.core.version, request: built.user };

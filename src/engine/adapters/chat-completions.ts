@@ -97,10 +97,16 @@ export function chatCompletionsAdapter({ provider, url, extra }: Setup): Adapter
  * OpenRouter. `require_parameters` sends the request only to hosts that honour the JSON
  * schema; without it a host that ignores the schema could answer in free text.
  */
+/**
+ * OpenRouter. `reasoning` is OpenRouter's own field, listed as supported by the models Banter
+ * offers there. Thinking is turned off: the free Nemotron thought for 6,500 to 9,000 tokens
+ * and took 40 to 60 seconds for a few short lines, and under 4 seconds without (measured
+ * 2026-11-28).
+ */
 export const openrouterAdapter = chatCompletionsAdapter({
   provider: 'openrouter',
   url: 'https://openrouter.ai/api/v1/chat/completions',
-  extra: () => ({ provider: { require_parameters: true } }),
+  extra: () => ({ provider: { require_parameters: true }, reasoning: { enabled: false } }),
 });
 
 /**

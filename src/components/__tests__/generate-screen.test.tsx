@@ -170,10 +170,21 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const press = (user: User, name: string) => user.press(screen.getByRole('button', { name }));
 
+/**
+ * Asks for lines. Story reply and Opener need a focus first (the user's choice, 2026-11-28):
+ * when none is chosen yet, this picks "the place", one of Banter's own pills.
+ */
+async function getLines(user: User) {
+  if (screen.queryByRole('button', { name: 'Pick a focus first' })) {
+    await user.press(screen.getByTestId('focus-chip-the-place'));
+  }
+  await press(user, 'Get lines');
+}
+
 /** Chooses the newest screenshot and asks for lines; ends on the Results screen. */
 async function firstLines(user: User, text = 'Casual one') {
   await press(user, 'Use latest');
-  await press(user, 'Get lines');
+  await getLines(user);
   await screen.findByText(text);
 }
 
@@ -212,7 +223,7 @@ describe('Generate: getting lines', () => {
     await press(user, 'Use latest');
     expect(await screen.findByTestId('screenshot-preview')).toBeOnTheScreen();
 
-    await press(user, 'Get lines');
+    await getLines(user);
 
     expect(await screen.findByText('Casual one')).toBeOnTheScreen();
     expect(mockPush).toHaveBeenCalledWith('/results');
@@ -220,7 +231,7 @@ describe('Generate: getting lines', () => {
     expect(screen.queryByTestId('generate-screen')).toBeNull();
     expect(screen.getByText('Casual two')).toBeOnTheScreen();
     expect(screen.getByText('Casual three')).toBeOnTheScreen();
-    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Casual · Story reply');
+    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Casual · Story reply · About the place');
     expect(screen.getByTestId('person-username')).toHaveTextContent('@some.one');
     expect(screen.getByTestId('result-noticed-0')).toHaveTextContent('Noticed: A bowl of pho.');
     expect(screen.getByText('the broth')).toBeOnTheScreen();
@@ -250,7 +261,7 @@ describe('Generate: getting lines', () => {
     expect(screen.queryByTestId('context-sheet')).toBeNull();
     expect(screen.getByTestId('context-row')).toHaveTextContent(/Stranger/);
 
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByTestId('result-set-0');
 
     expect(calls[0].prompt).toMatchObject({ mode: 'opener', tone: { label: 'Flirty' }, context: 'stranger' });
@@ -301,17 +312,17 @@ describe('Results: nothing is replaced, and lines can be kept', () => {
     await screen.findByText('Flirty one');
 
     expect(calls[1].prompt).toMatchObject({ tone: { label: 'Flirty' }, adjustment: null });
-    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Flirty · Story reply');
+    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Flirty · Story reply · About the place');
     expect(screen.queryByText('Casual one')).toBeNull();
     expect(screen.getByTestId('set-chip-0')).toBeSelected();
-    expect(screen.getByTestId('set-chip-0')).toHaveTextContent('Flirty');
-    expect(screen.getByTestId('set-chip-1')).toHaveTextContent('Casual');
+    expect(screen.getByTestId('set-chip-0')).toHaveTextContent('Flirty · the place');
+    expect(screen.getByTestId('set-chip-1')).toHaveTextContent('Casual · the place');
 
     await user.press(screen.getByTestId('set-chip-1'));
 
     expect(screen.getByText('Casual one')).toBeOnTheScreen();
     expect(screen.queryByText('Flirty one')).toBeNull();
-    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Casual · Story reply');
+    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Casual · Story reply · About the place');
   });
 
   it('adds a set from the Generate tab as well, and shows the newest', async () => {
@@ -320,10 +331,10 @@ describe('Results: nothing is replaced, and lines can be kept', () => {
 
     await press(user, 'Back');
     await press(user, 'Funny');
-    await press(user, 'Get lines');
+    await getLines(user);
 
     expect(await screen.findByText('Funny one')).toBeOnTheScreen();
-    expect(screen.getByTestId('set-chip-1')).toHaveTextContent('Casual');
+    expect(screen.getByTestId('set-chip-1')).toHaveTextContent('Casual · the place');
   });
 
   it('keeps a line in the Kept sheet, where it stays through later sets', async () => {
@@ -369,7 +380,7 @@ describe('Results: nothing is replaced, and lines can be kept', () => {
     const { calls, user } = await setup({ outputs: [lines('Casual'), lines('Short')] });
     await press(user, 'Use latest');
     await press(user, 'Flirty');
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Casual one');
 
     await press(user, 'Shorter');
@@ -379,8 +390,8 @@ describe('Results: nothing is replaced, and lines can be kept', () => {
       tone: { label: 'Flirty' },
       adjustment: { kind: 'shorter', previousLines: ['Casual one', 'Casual two', 'Casual three'] },
     });
-    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Flirty · Story reply · Shorter');
-    expect(screen.getByTestId('set-chip-0')).toHaveTextContent('Flirty · Shorter');
+    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Flirty · Story reply · About the place · Shorter');
+    expect(screen.getByTestId('set-chip-0')).toHaveTextContent('Flirty · the place · Shorter');
   });
 
   it('adjusts the set being looked at, not just the newest', async () => {
@@ -409,7 +420,7 @@ describe('Results: nothing is replaced, and lines can be kept', () => {
     await press(user, 'From gallery');
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Lines (1)' })).toBeNull());
-    expect(screen.getByRole('button', { name: 'Get lines' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Pick a focus first' })).toBeDisabled();
   });
 
   it('clears the screenshot and its lines with the clear button, keeping mode and tone', async () => {
@@ -418,7 +429,7 @@ describe('Results: nothing is replaced, and lines can be kept', () => {
     await screen.findByTestId('screenshot-preview');
     await press(user, 'Opener');
     await press(user, 'Flirty');
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Flirty one');
     await press(user, 'Back');
     expect(screen.getByRole('button', { name: 'Lines (1)' })).toBeOnTheScreen();
@@ -439,7 +450,7 @@ describe('Results: nothing is replaced, and lines can be kept', () => {
     // The next screenshot starts fresh: nothing from the last one goes into its prompt.
     await press(user, 'Use latest');
     await screen.findByTestId('screenshot-preview');
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Next one');
     expect(calls[1].prompt.memory).toEqual([]);
     expect(screen.queryByTestId('set-chips')).toBeNull();
@@ -489,7 +500,7 @@ describe('Generate: Analyse and declines', () => {
     };
     const { user } = await setup({ outputs: [declined] });
     await press(user, 'Use latest');
-    await press(user, 'Get lines');
+    await getLines(user);
 
     expect(await screen.findByTestId('result-declined-0')).toBeOnTheScreen();
     expect(screen.getByText('This is not an Instagram screenshot.')).toBeOnTheScreen();
@@ -523,7 +534,7 @@ describe('Generate: problems', () => {
   ] as const)('explains "%s" on Results, where the lines were asked for, with the right next step', async (kind, message, action) => {
     const { user } = await setup({ outputs: [new EngineError(kind)] });
     await press(user, 'Use latest');
-    await press(user, 'Get lines');
+    await getLines(user);
 
     expect(await screen.findByTestId('generate-error-message')).toHaveTextContent(message);
     expect(screen.getByTestId('generate-error-action')).toHaveTextContent(action);
@@ -544,7 +555,7 @@ describe('Generate: problems', () => {
     );
     await press(user, 'Use latest');
 
-    await press(user, 'Get lines');
+    await getLines(user);
 
     expect(mockPush).toHaveBeenCalledWith('/results');
     expect(await screen.findByTestId('results-loading')).toBeOnTheScreen();
@@ -563,7 +574,7 @@ describe('Generate: problems', () => {
       () => new Promise<GenerationResult>((resolve) => (finish = resolve)),
     );
     await press(user, 'Use latest');
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByTestId('results-loading');
 
     await press(user, 'Back');
@@ -577,7 +588,7 @@ describe('Generate: problems', () => {
   it('opens Results when Try again works', async () => {
     const { user } = await setup({ outputs: [new EngineError('provider_down'), lines('Casual')] });
     await press(user, 'Use latest');
-    await press(user, 'Get lines');
+    await getLines(user);
 
     await user.press(await screen.findByTestId('generate-error-action'));
 
@@ -603,7 +614,7 @@ describe('Generate: problems', () => {
     const { deps, user } = await setup();
     (deps.runEngine as jest.Mock).mockRejectedValueOnce(new TypeError('something unexpected'));
     await press(user, 'Use latest');
-    await press(user, 'Get lines');
+    await getLines(user);
 
     expect(await screen.findByTestId('generate-error-message')).toHaveTextContent(
       'The AI gave an answer Banter could not read. Try again.',
@@ -651,7 +662,7 @@ describe('Generate: problems', () => {
       throw new EngineError('limit');
     });
     await press(user, 'Use latest');
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByTestId('generate-error');
     await press(user, 'Back');
 
@@ -676,7 +687,7 @@ describe('Generate: problems', () => {
       throw new EngineError('no_credit');
     });
     await press(user, 'Use latest');
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByTestId('generate-error');
     await press(user, 'Back');
 
@@ -863,7 +874,7 @@ describe('Generate: history', () => {
 
     await press(user, 'Back');
     await press(user, 'Reply');
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Next one');
     await waitFor(() => expect(history.interactions).toHaveLength(2));
 
@@ -889,7 +900,7 @@ describe('Generate: history', () => {
     await press(user, 'Use latest');
     expect(screen.getByTestId('context-row')).toHaveTextContent('How you know her');
 
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Casual one');
     await press(user, 'Back');
 
@@ -914,7 +925,7 @@ describe('Generate: history', () => {
     history.repo.upsertPerson = jest.fn(async () => {
       throw new TypeError('Network request failed');
     });
-    await press(user, 'Get lines');
+    await getLines(user);
 
     expect(await screen.findByText('Casual one')).toBeOnTheScreen();
     expect(screen.queryByTestId('generate-error')).toBeNull();
@@ -934,7 +945,7 @@ describe('Generate: the user\'s own tones', () => {
     await press(user, 'From gallery');
     await screen.findByTestId('screenshot-preview');
     await press(user, 'Flirty');
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Flirty one');
 
     expect(calls[0].prompt.tone).toEqual({ label: 'Flirty', definition: 'Dry and teasing. Lowercase. Never sexual.' });
@@ -955,11 +966,11 @@ describe('Generate: the user\'s own tones', () => {
     await screen.findByTestId('screenshot-preview');
     await press(user, 'Nerdy');
     expect(screen.getByRole('button', { name: 'Nerdy' })).toBeSelected();
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Nerdy one');
 
     expect(calls[0].prompt.tone).toEqual({ label: 'Nerdy', definition: 'One small science reference.' });
-    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Nerdy · Story reply');
+    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Nerdy · Story reply · About the place');
     await waitFor(() => expect(history.interactions).toHaveLength(1));
     // A tone of the user's own is not one of Banter's: only the link to their row is kept.
     expect(history.interactions[0]).toMatchObject({
@@ -1048,7 +1059,7 @@ describe('Generate: who she is, before asking', () => {
     expect(screen.getByTestId('context-row')).toHaveTextContent(/Know her/);
 
     await press(user, 'Spicy');
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Spicy one');
 
     const prompt = calls[0].prompt;
@@ -1094,7 +1105,7 @@ describe('Generate: who she is, before asking', () => {
     await user.press(screen.getByTestId('person-pick-__new__'));
     expect(screen.getByTestId('person-pick-row')).toHaveTextContent('Who is she');
 
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Casual one');
     expect(calls[0].prompt.aboutHer).toBeNull();
     expect(calls[0].prompt.memory).toEqual([]);
@@ -1214,7 +1225,7 @@ describe('Generate: choosing which tones show', () => {
     expect(screen.queryByTestId('tone-picker-sheet')).toBeNull();
     expect(chips()[0]).toBe('safe');
     expect(screen.getByTestId('tone-safe')).toBeSelected();
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Casual one');
     expect(calls[0].prompt.tone?.label).toBe('Safe');
   });
@@ -1265,7 +1276,7 @@ describe('Generate: where to take a chat', () => {
     await user.press(screen.getByTestId('direction-heat_up'));
     expect(screen.getByTestId('direction-row')).toHaveTextContent(/Turn up the heat/);
 
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Hot one');
 
     expect(calls[0].prompt.direction).toBe('heat_up');
@@ -1325,7 +1336,7 @@ describe('Generate: learning from what the user picks', () => {
     await firstLines(user);
 
     expect(calls[0].prompt.likedLines).toEqual(['that playlist is dangerous', 'ok you win this round']);
-    expect(calls[0].prompt.dislikedLines).toEqual([{ text: 'you are a vision', reason: 'cringe' }]);
+    expect(calls[0].prompt.dislikedLines).toEqual([{ text: 'you are a vision', reason: 'cringe', note: null }]);
   });
 
   it('marks a line as not for me with a reason, saves it, and can take it back', async () => {
@@ -1334,10 +1345,15 @@ describe('Generate: learning from what the user picks', () => {
 
     await user.press(screen.getByTestId('dislike-0-1'));
     expect(screen.getByTestId('feedback-sheet')).toBeOnTheScreen();
-    await user.press(screen.getByTestId('feedback-too_much'));
+    // Only the four reasons the user chose.
+    for (const reason of ['generic', 'not_relevant', 'cringe', 'other']) {
+      expect(screen.getByTestId(`feedback-${reason}`)).toBeOnTheScreen();
+    }
+    expect(screen.queryByTestId('feedback-too_tame')).toBeNull();
+    await user.press(screen.getByTestId('feedback-generic'));
 
-    expect(screen.getByTestId('line-status-0-1')).toHaveTextContent('Not for me: too much');
-    await waitFor(() => expect(history.lines.find((line) => line.position === 2)?.feedback).toBe('too_much'));
+    expect(screen.getByTestId('line-status-0-1')).toHaveTextContent('Not for me: too generic');
+    await waitFor(() => expect(history.lines.find((line) => line.position === 2)?.feedback).toBe('generic'));
 
     await user.press(screen.getByTestId('dislike-0-1'));
     await user.press(screen.getByTestId('feedback-clear'));
@@ -1359,13 +1375,13 @@ describe('Generate: liking a line', () => {
     await waitFor(() => expect(history.lines.find((line) => line.position === 2)?.liked_at).toEqual(expect.any(String)));
 
     await user.press(screen.getByTestId('dislike-0-1'));
-    await user.press(screen.getByTestId('feedback-too_much'));
+    await user.press(screen.getByTestId('feedback-cringe'));
     await user.press(screen.getByTestId('feedback-done'));
 
     expect(screen.getByTestId('like-0-1')).toHaveAccessibleName('Like');
-    expect(screen.getByTestId('line-status-0-1')).toHaveTextContent('Not for me: too much');
+    expect(screen.getByTestId('line-status-0-1')).toHaveTextContent('Not for me: too cringe');
     await waitFor(() =>
-      expect(history.lines.find((line) => line.position === 2)).toMatchObject({ feedback: 'too_much', liked_at: null }),
+      expect(history.lines.find((line) => line.position === 2)).toMatchObject({ feedback: 'cringe', liked_at: null }),
     );
   });
 
@@ -1401,42 +1417,77 @@ describe('Generate: liking a line', () => {
 });
 
 describe('Generate: fixing a line marked not for me', () => {
-  it('offers to fix it for the reason given: too much becomes a softer set', async () => {
-    const { calls, history, user } = await setup({ outputs: [lines('Casual'), lines('Soft')] });
+  it('offers to fix it for the reason given: not relevant becomes a more relevant set', async () => {
+    const { calls, history, user } = await setup({ outputs: [lines('Casual'), lines('Better')] });
     await firstLines(user);
 
     await user.press(screen.getByTestId('dislike-0-1'));
-    await user.press(screen.getByTestId('feedback-too_much'));
-    expect(screen.getByTestId('feedback-fix')).toHaveAccessibleName('Get softer lines');
+    await user.press(screen.getByTestId('feedback-not_relevant'));
+    expect(screen.getByTestId('feedback-fix')).toHaveAccessibleName('Get more relevant lines');
     await user.press(screen.getByTestId('feedback-fix'));
-    await screen.findByText('Soft one');
+    await screen.findByText('Better one');
 
     expect(calls[1].prompt.adjustment).toEqual({
       kind: 'new_lines',
       previousLines: ['Casual one', 'Casual two', 'Casual three'],
-      fix: { line: 'Casual two', reason: 'too_much' },
+      fix: { line: 'Casual two', reason: 'not_relevant', note: null },
     });
-    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Casual · Story reply · Softer');
+    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Casual · Story reply · About the place · More relevant');
     await waitFor(() => expect(history.interactions).toHaveLength(2));
     expect(history.interactions[1]).toMatchObject({ adjustment: 'new_lines', parent_id: history.interactions[0].id });
   });
 
-  it('fixes too long with Shorter and too tame with Bolder', async () => {
-    const { calls, user } = await setup({ outputs: [lines('Casual'), lines('Short'), lines('Bold')] });
+  it('asks for his own words with "Something else", saves them with the line, and fixes with them', async () => {
+    const { calls, history, user } = await setup({ outputs: [lines('Casual'), lines('Fixed')] });
     await firstLines(user);
 
     await user.press(screen.getByTestId('dislike-0-0'));
-    await user.press(screen.getByTestId('feedback-too_long'));
+    await user.press(screen.getByTestId('feedback-other'));
+    // Nothing is saved until he says what it is.
+    expect(screen.getByTestId('feedback-note-save')).toBeDisabled();
+    expect(screen.queryByTestId('feedback-fix')).toBeNull();
+    await user.type(screen.getByTestId('feedback-note'), 'she is not in an elevator');
+    await user.press(screen.getByTestId('feedback-note-save'));
+
+    expect(screen.getByTestId('line-status-0-0')).toHaveTextContent('Not for me: something else');
+    await waitFor(() =>
+      expect(history.lines.find((line) => line.position === 1)).toMatchObject({
+        feedback: 'other',
+        feedback_note: 'she is not in an elevator',
+      }),
+    );
     await user.press(screen.getByTestId('feedback-fix'));
-    await screen.findByText('Short one');
-    expect(calls[1].prompt.adjustment?.kind).toBe('shorter');
-    expect(screen.getByTestId('result-heading-0')).toHaveTextContent('Casual · Story reply · Shorter');
+    await screen.findByText('Fixed one');
+    expect(calls[1].prompt.adjustment).toMatchObject({
+      kind: 'new_lines',
+      fix: { line: 'Casual one', reason: 'other', note: 'she is not in an elevator' },
+    });
+  });
+
+  it('sends each thumbs-down as a ticket with the line, the set and the screenshot, once', async () => {
+    const { user } = await setup();
+    await firstLines(user);
 
     await user.press(screen.getByTestId('dislike-0-2'));
-    await user.press(screen.getByTestId('feedback-too_tame'));
-    await user.press(screen.getByTestId('feedback-fix'));
-    await screen.findByText('Bold one');
-    expect(calls[2].prompt.adjustment).toMatchObject({ kind: 'bolder', fix: { line: 'Short three', reason: 'too_tame' } });
+    await user.press(screen.getByTestId('feedback-not_relevant'));
+    // Saved at once, sent when the sheet closes (so a change of mind sends only the last).
+    expect(mockSend).not.toHaveBeenCalled();
+    await user.press(screen.getByTestId('feedback-done'));
+
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+    const [ticket, files] = mockSend.mock.calls[0] as [{ context: Record<string, unknown> }, unknown];
+    expect(ticket).toMatchObject({ kind: 'lines', message: 'Not relevant' });
+    expect(ticket.context).toMatchObject({
+      where: 'thumbs-down',
+      line: { position: 3, text: 'Casual three', reason: 'not_relevant', note: null },
+      set: { tone: 'Casual', focus: ['the place'] },
+    });
+    expect(files).toMatchObject({ screenshot: expect.any(String), pictures: [] });
+
+    // Opening it again and closing without a change sends nothing new.
+    await user.press(screen.getByTestId('dislike-0-2'));
+    await user.press(screen.getByTestId('feedback-done'));
+    expect(mockSend).toHaveBeenCalledTimes(1);
   });
 
   it('can just note it, without a new set', async () => {
@@ -1448,7 +1499,7 @@ describe('Generate: fixing a line marked not for me', () => {
     await user.press(screen.getByTestId('feedback-done'));
 
     expect(screen.queryByTestId('feedback-sheet')).toBeNull();
-    expect(screen.getByTestId('line-status-0-0')).toHaveTextContent('Not for me: cringe');
+    expect(screen.getByTestId('line-status-0-0')).toHaveTextContent('Not for me: too cringe');
     expect(calls).toHaveLength(1);
   });
 
@@ -1490,7 +1541,7 @@ describe('Generate: the language of the lines', () => {
       }),
     );
 
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByText('Urdu one');
     expect(calls[1].prompt.language).toBe('roman_urdu');
   });
@@ -1522,35 +1573,76 @@ describe('Generate: choosing the screenshot', () => {
 });
 
 describe('Generate: focus on', () => {
-  const fiveLines = (prefix: string): ModelOutput => {
+  /** A set with a focus: seven lines, six about it and one of Banter's own. */
+  const sevenLines = (prefix: string): ModelOutput => {
     const three = lines(prefix);
     if (three.kind !== 'lines') return three;
-    return {
-      ...three,
-      lines: [...three.lines, { text: `${prefix} four`, hook: 'the spoon' }, { text: `${prefix} five`, hook: 'the window' }],
-    };
+    const more = ['four', 'five', 'six', 'seven'].map((count) => ({ text: `${prefix} ${count}`, hook: 'the window' }));
+    return { ...three, lines: [...three.lines, ...more] };
   };
   const settingsOf = (profile: ReturnType<typeof createFakeProfileRepo>) =>
     profile.row().settings as { focus_pills?: string[] };
 
-  it('asks for lines about the pills he picked, and shows all five', async () => {
-    const { calls, user } = await setup({ outputs: [fiveLines('Nails')] });
+  it('waits for a focus in Story reply and Opener, picked from the pills on Generate in a tap', async () => {
+    const { calls, user } = await setup({ outputs: [sevenLines('Hair')] });
+    await press(user, 'Use latest');
+    await screen.findByTestId('screenshot-preview');
+
+    expect(screen.getByRole('button', { name: 'Pick a focus first' })).toBeDisabled();
+    expect(screen.getByTestId('focus-row')).toHaveTextContent('Focus on (pick 1 to 3)');
+    await user.press(screen.getByTestId('focus-chip-her-hair'));
+    expect(screen.getByTestId('focus-chip-her-hair')).toBeSelected();
+    expect(screen.getByTestId('focus-row')).toHaveTextContent('Focus on');
+
+    await press(user, 'Get lines');
+    expect(await screen.findByText('Hair seven')).toBeOnTheScreen();
+    expect(calls[0].prompt.focus).toEqual(['her hair']);
+  });
+
+  it('takes three at most from the pills on Generate, and a tap takes one off again', async () => {
+    const { user } = await setup();
+    await press(user, 'Use latest');
+    await screen.findByTestId('screenshot-preview');
+    for (const pill of ['her-hair', 'her-nails', 'her-dress', 'the-food']) {
+      await user.press(screen.getByTestId(`focus-chip-${pill}`));
+    }
+
+    expect(screen.getByTestId('focus-chip-the-food')).not.toBeSelected();
+    expect(await screen.findByText('Up to 3. Tap one to take it off.')).toBeOnTheScreen();
+    await user.press(screen.getByTestId('focus-chip-her-hair'));
+    expect(screen.getByTestId('focus-chip-her-hair')).not.toBeSelected();
+  });
+
+  it('needs no focus in Reply, where Banter answers what she said', async () => {
+    const { calls, user } = await setup();
+    await press(user, 'Use latest');
+    await screen.findByTestId('screenshot-preview');
+    await press(user, 'Reply');
+
+    await press(user, 'Get lines');
+    await screen.findByText('Casual one');
+    expect(calls[0].prompt).toMatchObject({ mode: 'reply', focus: [] });
+  });
+
+  it('asks for lines about the pills he picked, and shows all seven', async () => {
+    const { calls, user } = await setup({ outputs: [sevenLines('Nails')] });
     await press(user, 'Use latest');
     await screen.findByTestId('screenshot-preview');
 
     await user.press(screen.getByTestId('focus-row'));
     expect(screen.getByTestId('focus-sheet')).toBeOnTheScreen();
-    // How you know her is not set, so she counts as a stranger: the sheet says looks stay off limits.
-    expect(screen.getByText(/With a stranger, lines stay off her looks/)).toBeOnTheScreen();
+    // How you know her is not set, so she counts as a stranger: the sheet says her body stays off limits.
+    expect(screen.getByText(/With a stranger, lines stay off her body/)).toBeOnTheScreen();
     await user.press(screen.getByTestId('focus-pill-her-nails'));
     await user.press(screen.getByTestId('focus-pill-her-hair'));
     expect(screen.getByTestId('focus-save')).toHaveTextContent('Use these 2');
     await user.press(screen.getByTestId('focus-save'));
     expect(screen.queryByTestId('focus-sheet')).toBeNull();
-    expect(screen.getByTestId('focus-row')).toHaveTextContent(/her nails, her hair/);
+    expect(screen.getByTestId('focus-chip-her-nails')).toBeSelected();
+    expect(screen.getByTestId('focus-chip-her-hair')).toBeSelected();
 
-    await press(user, 'Get lines');
-    expect(await screen.findByText('Nails five')).toBeOnTheScreen();
+    await getLines(user);
+    expect(await screen.findByText('Nails seven')).toBeOnTheScreen();
     expect(calls[0].prompt.focus).toEqual(['her nails', 'her hair']);
     expect(screen.getByTestId('result-heading-0')).toHaveTextContent(
       'Casual · Story reply · About her nails and her hair',
@@ -1600,29 +1692,27 @@ describe('Generate: focus on', () => {
     expect(screen.getByTestId('focus-pill-the-gym')).toBeOnTheScreen();
   });
 
-  it('keeps the focus when a set is adjusted, and Banter chooses again once it is cleared', async () => {
-    const { calls, user } = await setup({ outputs: [fiveLines('First'), fiveLines('Shorter'), lines('Free')] });
+  it('keeps the focus when a set is adjusted; once cleared, Story reply waits for a new one', async () => {
+    const { calls, user } = await setup({ outputs: [sevenLines('First'), sevenLines('Shorter')] });
     await press(user, 'Use latest');
     await screen.findByTestId('screenshot-preview');
     await user.press(screen.getByTestId('focus-row'));
     await user.type(screen.getByTestId('focus-input'), 'the pho');
     await user.press(screen.getByTestId('focus-add'));
     await user.press(screen.getByTestId('focus-save'));
-    await press(user, 'Get lines');
-    await screen.findByText('First five');
+    await getLines(user);
+    await screen.findByText('First seven');
 
     await press(user, 'Shorter');
-    await screen.findByText('Shorter five');
+    await screen.findByText('Shorter seven');
     expect(calls[1].prompt.focus).toEqual(['the pho']);
-    expect(calls[1].prompt.adjustment?.previousLines).toHaveLength(5);
+    expect(calls[1].prompt.adjustment?.previousLines).toHaveLength(7);
 
     await press(user, 'Back');
     await user.press(screen.getByTestId('focus-row'));
     await user.press(screen.getByTestId('focus-clear'));
-    expect(screen.getByTestId('focus-row')).not.toHaveTextContent(/the pho/);
-    await press(user, 'Get lines');
-    await screen.findByText('Free three');
-    expect(calls[2].prompt.focus).toEqual([]);
+    expect(screen.getByTestId('focus-chip-the-pho')).not.toBeSelected();
+    expect(screen.getByRole('button', { name: 'Pick a focus first' })).toBeDisabled();
   });
 
   it('starts each new screenshot without a focus, and does not say "stranger" when they know each other', async () => {
@@ -1636,10 +1726,10 @@ describe('Generate: focus on', () => {
     expect(screen.queryByText(/With a stranger/)).toBeNull();
     await user.press(screen.getByTestId('focus-pill-her-dress'));
     await user.press(screen.getByTestId('focus-save'));
-    expect(screen.getByTestId('focus-row')).toHaveTextContent(/her dress/);
+    expect(screen.getByTestId('focus-chip-her-dress')).toBeSelected();
 
     await press(user, 'From gallery');
-    await waitFor(() => expect(screen.getByTestId('focus-row')).not.toHaveTextContent(/her dress/));
+    await waitFor(() => expect(screen.getByTestId('focus-chip-her-dress')).not.toBeSelected());
   });
 
   it('is not offered in Analyse, which writes no lines', async () => {
@@ -1683,7 +1773,7 @@ describe('Generate: quick questions', () => {
     expect(screen.getByTestId('direction-row')).toHaveTextContent(/Turn up the heat/);
     expect(await screen.findByText(/Spicy · Turn up the heat, from your answers/)).toBeOnTheScreen();
 
-    await press(user, 'Get lines');
+    await getLines(user);
     await screen.findByTestId('result-set-0');
     expect(calls[0].prompt).toMatchObject({
       mode: 'reply',

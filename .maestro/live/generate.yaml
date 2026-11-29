@@ -135,8 +135,12 @@ onFlowComplete:
 - assertNotVisible:
     id: "quick-questions-sheet"
 
-# Focus on: what the lines are about. Chosen, shown on its pill, then cleared again (the rest
-# of this flow expects Banter's own picks).
+# Focus on: what the lines are about. Story reply waits for one: "Get lines" says so until a
+# pill is picked. Picked in the sheet, shown as picked on the row, then cleared again; the
+# rest of this flow uses "the place".
+- assertVisible:
+    id: "generate-button"
+    text: "Pick a focus first"
 - tapOn:
     id: "focus-row"
 - assertVisible:
@@ -148,14 +152,18 @@ onFlowComplete:
 - tapOn:
     id: "focus-save"
 - assertVisible:
-    id: "focus-row"
-    text: ".*her nails, her hair.*"
+    id: "focus-chip-her-nails"
+    selected: true
+- assertVisible:
+    id: "generate-button"
+    text: "Get lines"
 - tapOn:
     id: "focus-row"
 - tapOn:
     id: "focus-clear"
 - assertNotVisible:
     id: "focus-sheet"
+- runFlow: ../common/pick-focus.yaml
 
 # Layout rule: everything on this tab, and its main button, is in reach without scrolling.
 - assertVisible:
@@ -187,10 +195,10 @@ onFlowComplete:
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Casual · Story reply"
+      HEADING: "Casual · Story reply · About the place"
 - assertVisible:
     id: "results-screen"
-# Layout rule: three lines and the action bar fit without scrolling.
+# Seven lines with a focus: the list scrolls, the action bar stays.
 - assertVisible:
     id: "line-0-0"
 - assertVisible:
@@ -215,6 +223,24 @@ onFlowComplete:
     id: "line-status-0-2"
     text: "Liked"
 - takeScreenshot: generate-line-liked
+
+# Thumbs-down: the four reasons, and "Something else" asks for his own words. Closed without
+# picking, so nothing is marked or sent.
+- tapOn:
+    id: "dislike-0-1"
+- assertVisible:
+    id: "feedback-sheet"
+- assertVisible:
+    id: "feedback-not_relevant"
+- tapOn:
+    id: "feedback-other"
+- assertVisible:
+    id: "feedback-note"
+- takeScreenshot: generate-thumbs-down
+- tapOn:
+    id: "sheet-close"
+- assertNotVisible:
+    id: "feedback-sheet"
 
 # Report one line: its flag opens a sheet with the line and a field for why. Not sent.
 - tapOn:
@@ -276,19 +302,19 @@ onFlowComplete:
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Flirty · Story reply"
+      HEADING: "Flirty · Story reply · About the place"
 - takeScreenshot: generate-kept-and-flirty
 # The Casual set is one tap away.
 - tapOn:
     id: "set-chip-1"
 - assertVisible:
     id: "result-heading-0"
-    text: "Casual · Story reply"
+    text: "Casual · Story reply · About the place"
 - tapOn:
     id: "set-chip-0"
 - assertVisible:
     id: "result-heading-0"
-    text: "Flirty · Story reply"
+    text: "Flirty · Story reply · About the place"
 
 # The kept line is in its sheet.
 - tapOn:
@@ -305,7 +331,7 @@ onFlowComplete:
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Flirty · Story reply · Shorter"
+      HEADING: "Flirty · Story reply · About the place · Shorter"
 - takeScreenshot: generate-shorter
 
 # --- Analyse, from the Generate tab ------------------------------------------------------

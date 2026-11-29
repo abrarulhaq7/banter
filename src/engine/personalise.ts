@@ -103,12 +103,14 @@ const SCHEMA: AnswerSchema = {
 };
 
 const FEEDBACK_WORDS: Record<string, string> = {
+  generic: 'too generic',
+  not_relevant: 'not relevant to the screenshot',
+  cringe: 'too cringe',
+  other: 'something else',
   too_much: 'too much',
   too_tame: 'too tame',
-  cringe: 'cringe',
   not_me: 'not like him',
   too_long: 'too long',
-  generic: 'too generic',
 };
 
 function outcome(line: UsedSet['lines'][number]): string {

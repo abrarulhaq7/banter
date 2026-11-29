@@ -74,12 +74,13 @@ onFlowComplete:
     commands:
       - tapOn: "Allow Full Access"
 - runFlow: ../common/skip-quick-questions.yaml
+- runFlow: ../common/pick-focus.yaml
 - tapOn:
     id: "generate-button"
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Casual · Story reply"
+      HEADING: "Casual · Story reply · About the place"
 
 # The top of Results says who the lines are saved under, as the AI read it.
 - assertVisible:
@@ -121,7 +122,7 @@ onFlowComplete:
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Flirty · Story reply"
+      HEADING: "Flirty · Story reply · About the place"
 
 # --- People ------------------------------------------------------------------------------
 - tapOn:
@@ -275,6 +276,7 @@ onFlowComplete:
 - tapOn:
     id: "tone-spicy"
 - takeScreenshot: history-spicy-chosen
+- runFlow: ../common/pick-focus.yaml
 - tapOn:
     id: "generate-button"
 # Spicy is new in this version of the app. Until Supabase's tones are updated, the set is
@@ -282,7 +284,7 @@ onFlowComplete:
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Spicy · Story reply"
+      HEADING: "Spicy · Story reply · About the place"
 - assertVisible:
     id: "person-username"
     text: "@${PERSON}"

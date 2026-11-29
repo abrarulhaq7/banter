@@ -3,7 +3,8 @@ import type { IconName } from '@/components/ui';
 /**
  * The Guide's words, in one place. Option names are written as they read on Generate, so
  * a reader can find them. Example lines are made up (never from anyone's screenshots), and
- * follow the core rules: wit with a stranger, looks and heat only when they know each other.
+ * follow the core rules: with a stranger, wit and at most a light word on her looks (never her
+ * body); confident compliments and heat only when they know each other.
  */
 
 /** One situation, with the options that suit it best. */
@@ -36,7 +37,7 @@ export const GUIDE_SETUPS: GuideSetup[] = [
     title: "Her story, you're strangers",
     choose: ['Story reply', 'Flirty', 'Stranger'],
     alsoTry: 'Funny or Teasing',
-    why: "With someone who doesn't know you, wit and curiosity win, never her looks. Flirty shows a little interest; Funny and Teasing get a laugh first.",
+    why: "With someone who doesn't know you, wit and curiosity win. A light word on her hair, smile or eyes is fine; never her body. Flirty shows a little interest; Funny and Teasing get a laugh first.",
     example: {
       label: 'Example',
       scene: 'Latte art on a café table',
@@ -170,7 +171,10 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     title: 'How you know her',
     subtitle: 'How bold the lines may get',
     items: [
-      { name: 'Stranger', text: "She doesn't know you. Nothing about her looks, no innuendo: wit and curiosity only." },
+      {
+        name: 'Stranger',
+        text: "She doesn't know you. Wit and curiosity, a light word on her hair, face, eyes, smile or makeup at most. Never her body, no innuendo.",
+      },
       { name: 'Mutual follow', text: "You follow each other but haven't really talked. The same as a stranger." },
       {
         name: 'Know her',
@@ -204,7 +208,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         name: 'Focus on',
-        text: "Pick up to 3 things in the screenshot (her nails, her dress, the café) and you get 5 lines: 3 about them and 2 of Banter's own picks. Add your own pills; hold one to remove it. With a stranger the lines still stay off her looks.",
+        text: "Pick 1 to 3 things (her nails, her dress, the café) from the pills under the tones, and you get 7 lines: 6 about them and 1 about her surroundings. Story reply and Opener need one. Add your own pills in Focus on; hold one there to remove it.",
       },
       { name: 'English / Roman Urdu', text: 'One tap on Generate switches the language of the lines.' },
       {

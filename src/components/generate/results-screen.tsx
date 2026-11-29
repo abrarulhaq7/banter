@@ -13,37 +13,21 @@ import {
   Icon,
   IconButton,
   Screen,
-  OptionList,
   Sheet,
   TextField,
   useToast,
 } from '@/components/ui';
-import type { Adjustment, LineFeedback } from '@/engine';
+import type { Adjustment } from '@/engine';
 import { useGenerateSession } from '@/generate/generate-provider';
 import { ToneSheet } from '@/components/tones/tone-sheet';
 import { adjustableLines, setChipLabel, type KeptLine } from '@/generate/session';
 import { haptics } from '@/lib/haptics';
 import { radius, spacing, useTheme } from '@/theme';
 
+import { DislikeSheet } from './dislike-sheet';
 import { LineCard } from './line-card';
 import { ReportLineSheet } from './report-line-sheet';
-import { FEEDBACK_LABEL, ResultSetView } from './result-set-view';
-
-/** The button that fixes a line, by why it was marked. */
-const FIX_BUTTON: Record<LineFeedback, string> = {
-  too_much: 'Get softer lines',
-  too_tame: 'Get bolder lines',
-  cringe: 'Get less cringe lines',
-  not_me: 'Get lines more like me',
-  too_long: 'Get shorter lines',
-  generic: 'Get more specific lines',
-};
-
-const FEEDBACK_OPTIONS = (Object.keys(FEEDBACK_LABEL) as LineFeedback[]).map((reason) => ({
-  value: reason,
-  label: FEEDBACK_LABEL[reason][0].toUpperCase() + FEEDBACK_LABEL[reason].slice(1),
-}));
-
+import { ResultSetView } from './result-set-view';
 
 /**
  * The lines for the current screenshot, one set at a time. Earlier sets are never
@@ -59,8 +43,10 @@ export function ResultsScreen() {
   // newest is shown again.
   const [choice, setChoice] = useState<{ setId: string; newest: string } | null>(null);
   const [sheet, setSheet] = useState<'tone' | 'username' | 'kept' | 'feedback' | null>(null);
-  /** The line the "Not for me" sheet is about. */
+  /** The line the thumbs-down sheet is about, and a count so each opening starts fresh. */
   const [feedbackLine, setFeedbackLine] = useState<string | null>(null);
+  const [dislikes, setDislikes] = useState(0);
+  const dislikedSet = feedbackLine ? session.sets.find((set) => set.lineIds.includes(feedbackLine)) : undefined;
   /** The line being reported (its place in the set), and a count so each report starts empty. */
   const [reportAt, setReportAt] = useState<number | null>(null);
   const [reports, setReports] = useState(0);
@@ -272,6 +258,7 @@ export function ResultsScreen() {
         feedback={session.feedback}
         onDislike={(lineId) => {
           setFeedbackLine(lineId);
+          setDislikes((count) => count + 1);
           setSheet('feedback');
         }}
         liked={session.liked}
@@ -306,59 +293,21 @@ export function ResultsScreen() {
         onPress={() => router.push({ pathname: '/feedback', params: { setId: shown.id } })}
       />
 
-      <Sheet
-        testID="feedback-sheet"
-        visible={sheet === 'feedback'}
-        title="Not for me"
-        subtitle="Why? Banter steers away from it in the next lines."
-        onClose={() => setSheet(null)}>
-        <OptionList
-          testIDPrefix="feedback"
-          options={FEEDBACK_OPTIONS}
-          value={feedbackLine ? (session.feedback[feedbackLine] ?? null) : null}
-          onSelect={(reason) => {
-            // Saved at once. The sheet stays, offering to fix the set for that reason.
-            if (feedbackLine) session.setFeedback(feedbackLine, reason);
+      {feedbackLine && dislikedSet ? (
+        <DislikeSheet
+          key={`dislike:${dislikes}`}
+          visible={sheet === 'feedback'}
+          set={dislikedSet}
+          lineId={feedbackLine}
+          busy={busy}
+          onClose={() => setSheet(null)}
+          onFix={() => {
+            const lineId = feedbackLine;
+            setSheet(null);
+            void session.fixLine(lineId).then(report);
           }}
         />
-        {feedbackLine && session.feedback[feedbackLine] ? (
-          <>
-            <Button
-              testID="feedback-fix"
-              icon="newLines"
-              label={FIX_BUTTON[session.feedback[feedbackLine]]}
-              onPress={() => {
-                const lineId = feedbackLine;
-                setSheet(null);
-                void session.fixLine(lineId).then(report);
-              }}
-              disabled={busy}
-            />
-            <View style={styles.sheetActions}>
-              <Button
-                testID="feedback-clear"
-                style={styles.fill}
-                variant="ghost"
-                label="Take it back"
-                onPress={() => {
-                  session.setFeedback(feedbackLine, null);
-                  setSheet(null);
-                }}
-              />
-              <Button
-                testID="feedback-done"
-                style={styles.fill}
-                variant="secondary"
-                label="Just note it"
-                onPress={() => {
-                  setSheet(null);
-                  toast.show('Noted', 'info');
-                }}
-              />
-            </View>
-          </>
-        ) : null}
-      </Sheet>
+      ) : null}
 
       <ToneSheet
         testID="tone-sheet"

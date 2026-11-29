@@ -10,7 +10,19 @@ export type Direction = 'keep_going' | 'heat_up' | 'ask_out';
 /** The language the lines are written in. */
 export type ReplyLanguage = 'english' | 'roman_urdu';
 /** Why the sender did not like a line. */
-export type LineFeedback = 'too_much' | 'too_tame' | 'cringe' | 'not_me' | 'too_long' | 'generic';
+/**
+ * Why a line missed. The app offers generic, not_relevant, cringe and other ("Something else",
+ * with the user's own words); the rest are on lines marked before 2026-11-28.
+ */
+export type LineFeedback =
+  | 'generic'
+  | 'not_relevant'
+  | 'cringe'
+  | 'other'
+  | 'too_much'
+  | 'too_tame'
+  | 'not_me'
+  | 'too_long';
 /** What a chat screenshot shows about the last line the sender used. */
 export type SentLineStatus = 'replied' | 'no_reply' | 'unknown';
 
@@ -85,7 +97,7 @@ export type PromptInput = {
   adjustment?: {
     kind: Adjustment;
     previousLines: string[];
-    fix?: { line: string; reason: LineFeedback } | null;
+    fix?: { line: string; reason: LineFeedback; note?: string | null } | null;
   } | null;
   /** The language to write the lines in. Left out, or english, means English. */
   language?: ReplyLanguage | null;
@@ -93,14 +105,14 @@ export type PromptInput = {
   direction?: Direction | null;
   /**
    * What he wants the lines to be about, one to three things ("her nails", "her hair"), or
-   * left out for the AI's own picks. With a focus the set has five lines: three about it
-   * (at least one about each), then two of its own. Not used for Analyse.
+   * left out for the AI's own picks. With a focus the set has seven lines: six about it
+   * (shared out evenly between the focuses), then one of its own. Not used for Analyse.
    */
   focus?: readonly string[] | null;
   /** Lines he chose before, with anyone, best first: his taste and voice. */
   likedLines?: string[];
   /** Lines he marked as not for him, and why. */
-  dislikedLines?: { text: string; reason: LineFeedback }[];
+  dislikedLines?: { text: string; reason: LineFeedback; note?: string | null }[];
   /** How lines in the chosen tone have landed with him lately: his reasons, counted. */
   toneMarks?: { reason: LineFeedback; count: number }[];
 };

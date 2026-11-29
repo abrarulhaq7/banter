@@ -143,12 +143,13 @@ onFlowComplete:
 - tapOn:
     id: "tone-flirty"
 - takeScreenshot: tones-generate-chips
+- runFlow: ../common/pick-focus.yaml
 - tapOn:
     id: "generate-button"
 - runFlow:
     file: ../common/wait-for-result.yaml
     env:
-      HEADING: "Flirty · Story reply"
+      HEADING: "Flirty · Story reply · About the place"
 - assertVisible:
     id: "line-0-0"
     text: "(?is).*pineapple.*"

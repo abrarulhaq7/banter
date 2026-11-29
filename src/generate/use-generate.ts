@@ -81,17 +81,19 @@ function savedLineTexts(output: ModelOutput): { text: string; hook: string | nul
 type AdjustmentRequest = {
   kind: Adjustment;
   previousLines: string[];
-  fix?: { line: string; reason: LineFeedback } | null;
+  fix?: { line: string; reason: LineFeedback; note?: string | null } | null;
 };
 
-/** What each "Not for me" reason is fixed with. */
+/** What each thumbs-down reason is fixed with. */
 const FIX_KIND: Record<LineFeedback, Adjustment> = {
+  generic: 'new_lines',
+  not_relevant: 'new_lines',
+  cringe: 'new_lines',
+  other: 'new_lines',
   too_much: 'new_lines',
   too_tame: 'bolder',
-  cringe: 'new_lines',
   not_me: 'new_lines',
   too_long: 'shorter',
-  generic: 'new_lines',
 };
 
 /** What is kept of an answer besides its lines. */
@@ -122,13 +124,16 @@ export type GenerateController = SessionState & {
   /** Reply only: where to take the chat. */
   setDirection: (direction: Direction) => void;
   /**
-   * What the lines should be about, up to three things ("her nails", "her hair"), or an empty
-   * list for Banter's own picks. With a focus a set has five lines: three about it, two of
-   * Banter's own.
+   * What the lines should be about, up to three things ("her nails", "her hair"). With a
+   * focus a set has seven lines: six about it, one of Banter's own. Story reply and Opener
+   * need one (`focusRequired`); in Reply an empty list leaves the choice to Banter.
    */
   setFocus: (focus: string[]) => void;
-  /** Why the user did not like a line, or null to take it back. Saved with the line. */
-  setFeedback: (lineId: string, reason: LineFeedback | null) => void;
+  /**
+   * Why the user did not like a line, with their own words for "Something else", or null to
+   * take it back. Saved with the line.
+   */
+  setFeedback: (lineId: string, reason: LineFeedback | null, note?: string | null) => void;
   /** Likes a line ("more like this"), or takes the like back. Liking clears a "not for me". */
   toggleLike: (lineId: string) => void;
   setContext: (context: ContextId) => void;
@@ -398,17 +403,22 @@ export function useGenerate(overrides: Partial<GenerateDeps> = {}): GenerateCont
     setDirection: (direction) => dispatch({ type: 'setDirection', direction }),
     setFocus: (focus) => dispatch({ type: 'setFocus', focus: cleanFocuses(focus) }),
 
-    setFeedback: (lineId, reason) => {
-      dispatch({ type: 'setFeedback', lineId, reason });
-      // A line is liked or not for him, never both.
-      const patch = reason ? { feedback: reason, liked_at: null } : { feedback: null };
+    setFeedback: (lineId, reason, note) => {
+      dispatch({ type: 'setFeedback', lineId, reason, note });
+      // A line is liked or not for him, never both. The note goes with the reason.
+      const words = (reason && note?.trim()) || null;
+      const patch = reason
+        ? { feedback: reason, feedback_note: words, liked_at: null }
+        : { feedback: null, feedback_note: null };
       void history.save({ kind: 'linePatch', lineId, patch });
     },
 
     toggleLike: (lineId) => {
       const liking = !state.liked[lineId];
       dispatch({ type: 'toggleLike', lineId });
-      const patch = liking ? { liked_at: deps.now().toISOString(), feedback: null } : { liked_at: null };
+      const patch = liking
+        ? { liked_at: deps.now().toISOString(), feedback: null, feedback_note: null }
+        : { liked_at: null };
       void history.save({ kind: 'linePatch', lineId, patch });
     },
 
@@ -450,7 +460,8 @@ export function useGenerate(overrides: Partial<GenerateDeps> = {}): GenerateCont
       const previousLines = adjustableLines(from);
       if (!reason || !from || !previousLines) return false;
       const line = previousLines[from.lineIds.indexOf(lineId)];
-      return run({ kind: FIX_KIND[reason], previousLines, fix: { line, reason } }, from);
+      const note = state.feedbackNotes[lineId] ?? null;
+      return run({ kind: FIX_KIND[reason], previousLines, fix: { line, reason, note } }, from);
     },
 
     copyLine: async (lineId, text) => {

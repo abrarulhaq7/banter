@@ -119,6 +119,17 @@ describe('adapters: what is sent', () => {
     expect(call.body.response_format).toMatchObject({ type: 'text', mime_type: 'application/json' });
   });
 
+  it('Gemini: asks the Flash models to think little, and leaves Flash-Lite at its own least', async () => {
+    for (const model of ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-hydrogen']) {
+      const { fetchImpl, calls } = fakeFetch(200, OK.gemini);
+      await ADAPTERS.gemini(request({ fetch: fetchImpl, model }));
+      expect(calls[0].body.generation_config).toEqual({ thinking_level: 'low' });
+    }
+    const lite = fakeFetch(200, OK.gemini);
+    await ADAPTERS.gemini(request({ fetch: lite.fetchImpl, model: 'gemini-3.5-flash-lite' }));
+    expect(lite.calls[0].body).not.toHaveProperty('generation_config');
+  });
+
   it.each([
     ['groq', 'https://api.groq.com/openai/v1/chat/completions'],
     ['openrouter', 'https://openrouter.ai/api/v1/chat/completions'],
@@ -150,10 +161,11 @@ describe('adapters: what is sent', () => {
     expect(call.body).not.toHaveProperty('temperature');
   });
 
-  it('OpenRouter: only to hosts that keep to the schema', async () => {
+  it('OpenRouter: only to hosts that keep to the schema, with thinking turned off', async () => {
     const { fetchImpl, calls } = fakeFetch(200, OK.openrouter);
     await ADAPTERS.openrouter(request({ fetch: fetchImpl }));
     expect(calls[0].body.provider).toEqual({ require_parameters: true });
+    expect(calls[0].body.reasoning).toEqual({ enabled: false });
   });
 
   it('Groq: keeps a Qwen model\'s thinking out of the answer, and sends nothing extra to other models', async () => {
@@ -164,6 +176,8 @@ describe('adapters: what is sent', () => {
     const other = fakeFetch(200, OK.groq);
     await ADAPTERS.groq(request({ fetch: other.fetchImpl, model: 'openai/gpt-oss-120b' }));
     expect(other.calls[0].body).not.toHaveProperty('reasoning_format');
+    // OpenRouter's own field is not Groq's: Groq rejects fields it does not know.
+    expect(qwen.calls[0].body).not.toHaveProperty('reasoning');
   });
 
   it('Chat Completions: a text-only request sends no image', async () => {

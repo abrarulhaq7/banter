@@ -204,6 +204,26 @@ describe('generate', () => {
     expect(heat.output).toMatchObject({ kind: 'lines', read: 'She is keeping it light.' });
   });
 
+  it('drops a line that repeats one he chose before, and asks again when every line did', async () => {
+    const copied = JSON.stringify({
+      ...JSON.parse(GOOD),
+      lines: [
+        { text: 'Old songs on your story mean you are either healing or plotting!', hook: 'a' },
+        { text: 'a fresh one', hook: 'b' },
+      ],
+    });
+    const liked = { ...prompt, likedLines: ['old songs on your story mean you are either healing or plotting'] };
+
+    const result = await generate({ keys: [key('a')], prompt: liked, image, adapters: { gemini: scripted(copied).adapter } });
+    expect(result.output.kind === 'lines' && result.output.lines.map((line) => line.text)).toEqual(['a fresh one']);
+
+    const onlyCopies = JSON.stringify({ ...JSON.parse(copied), lines: [JSON.parse(copied).lines[0]] });
+    const { adapter, calls } = scripted(onlyCopies, GOOD);
+    const retried = await generate({ keys: [key('a')], prompt: liked, image, adapters: { gemini: adapter } });
+    expect(calls).toHaveLength(2);
+    expect(retried.output.kind === 'lines' && retried.output.lines).toHaveLength(3);
+  });
+
   it('asks once more when the answer comes back in the wrong shape', async () => {
     const { adapter, calls } = scripted('sorry, here are some ideas', GOOD);
 
