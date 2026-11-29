@@ -3,6 +3,7 @@ import {
   DEFAULT_MODES,
   DEFAULT_TONES,
   FOCUS_MAX,
+  asksBack,
   buildPrompt,
   cleanFocus,
   cleanFocuses,
@@ -266,6 +267,41 @@ describe('buildPrompt', () => {
     for (const tone of Object.values(DEFAULT_TONES)) expect(tone.definition.length).toBeLessThanOrEqual(600);
     // The new teasing tone keeps the same limits as the rules.
     expect(DEFAULT_TONES.teasing.definition).toContain('Never about her looks, body, weight, family, money');
+  });
+
+  it('gives a compliment something to answer: the compliment-and-a-question move, in the warm tones', () => {
+    const { system } = buildPrompt(base);
+    expect(system).toContain('A plain compliment is a dead end: she says thanks and it stops.');
+    expect(system).toContain('- Compliment and a question: a short compliment on one thing, then an easy question');
+    expect(system).toContain('Strong, compliment and a question:');
+    // With a focus a set has seven lines, so up to half of them may ask something.
+    expect(system).toContain('in a longer set, at most half of them');
+    for (const tone of ['flirty', 'confident', 'sincere'] as const) {
+      expect(DEFAULT_TONES[tone].definition).toContain('compliment and a question');
+    }
+    expect(DEFAULT_TONES.casual.definition).toContain('often with an easy question about the same thing');
+    for (const tone of ['funny', 'teasing', 'spicy', 'mysterious'] as const) {
+      expect(DEFAULT_TONES[tone].definition).not.toContain('compliment and a question');
+    }
+  });
+
+  it('asks the final check for easy questions in the warm tones and his own compliment tones, by name', () => {
+    const check = (label: string) => {
+      const { user } = buildPrompt({ ...base, tone: { label, definition: 'His own words.' } });
+      return user.slice(user.indexOf('## Check before you answer'));
+    };
+    const line = 'pair a compliment with an easy question about the same thing';
+    for (const label of ['Flirty', 'Sincere', 'Confident', 'Casual', 'Compliment', 'Sweet compliments']) {
+      expect(check(label)).toContain(`- 1 or 2 of the 3 lines ${line}`);
+    }
+    for (const label of ['Funny', 'Teasing', 'Spicy', 'Mysterious', 'Safe']) {
+      expect(check(label)).not.toContain(line);
+    }
+    expect(asksBack(null)).toBe(false);
+    // A set with a focus has seven lines: three of them ask, no more.
+    const focused = buildPrompt({ ...base, tone: { label: 'Flirty', definition: 'x' }, focus: ['her hair'] }).user;
+    expect(focused).toContain(`- 3 of the 7 lines ${line}`);
+    expect(focused).toContain('No more than that, and never an interview question.');
   });
 
   it('has a Spicy tone that keeps its limits, and keeps the heat down with a stranger', () => {

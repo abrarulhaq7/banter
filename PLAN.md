@@ -1565,6 +1565,18 @@ Not done: Banter saying when a weak model wrote the set (proposed); cropping the
 bubbles off a story before sending it (would hide them from every model, but could cut her
 caption: needs testing).
 
+### Compliment and a question (2026-11-28)
+
+The user's point: most girls answer a compliment with "thanks", and the chat stops there.
+Core rules version 10 add the move "compliment and a question": a short compliment, then
+an easy question about the same thing that she can answer in a few words (an either/or,
+or a guess she will want to correct), never an interview question. Banter's Flirty,
+Sincere, Confident and Casual use it, and the final check asks for it in about half the
+lines of those tones and of any tone with "compliment" in its name, his own Compliment tone
+included (his tuned copies of Banter's tones keep their names, so the check finds them).
+Funny, Teasing, Spicy and Mysterious are left as they are: the joke, the dare or the hint
+already gets the reply. A longer set may now have up to half its lines as questions.
+
 ### Phase 9 — Friends beta
 
 Goal: friends install the APK and use it with their own keys.

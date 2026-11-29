@@ -239,6 +239,17 @@ function memoryText(memory: MemoryItem[]): string {
 }
 
 /**
+ * Tones where about half the lines end with an easy question, so she can answer with more
+ * than "thanks" (the user's choice, 2026-11-28): Banter's warm tones, and any tone of his own
+ * about compliments. By name, because his tuned copies of Banter's tones keep their names but
+ * not Banter's newer wording. Funny, Teasing, Spicy and Mysterious get their replies another way.
+ */
+export function asksBack(toneLabel: string | null | undefined): boolean {
+  const label = (toneLabel ?? '').trim();
+  return /^(flirty|sincere|confident|casual)$/i.test(label) || /compliment/i.test(label);
+}
+
+/**
  * A short checklist at the very end of the request. Smaller models follow what they read
  * last best, and these are the rules they slipped on in testing (2026-11-27). It comes from
  * the app's code, so it holds whatever the editable prompts say.
@@ -253,6 +264,9 @@ function finalCheck(input: PromptInput): string {
       ? `- Seven lines: ${focusSplitShort(focuses)}, ${seventh}. Each uses a move that fits the tone, never the same move twice in a row.`
       : '- Each line uses a move that fits the tone, and the three moves are different.',
     '- Every tease and joke leaves her looking good: nothing of hers is called bad, ugly, too big, cheap or silly, nothing of hers loses or scores low, nothing beats her, and there are no threats.',
+    asksBack(input.tone?.label)
+      ? `- ${linesWanted(input) >= FOCUSED_SET_LINES ? `3 of the ${FOCUSED_SET_LINES} lines` : '1 or 2 of the 3 lines'} pair a compliment with an easy question about the same thing (compliment and a question: an either/or, or a guess she can correct), so she can answer with more than "thanks". No more than that, and never an interview question.`
+      : null,
     input.mode === 'story_reply'
       ? '- Nothing from the comment bubbles at the bottom left of the story: they are other people\'s, not her caption.'
       : null,
